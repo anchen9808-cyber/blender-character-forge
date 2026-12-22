@@ -1,0 +1,4 @@
+interface:
+  display_name: "Blender 通用角色工坊"
+  short_description: "从全新参考图量取比例、塑造五官发型与服装，逐图精修可编辑的白模和彩模"
+  default_prompt: "用 $blender-character-forge 为附图建模，逐张核对多角度白模和彩模，至少两次实际修正，交付可编辑场景与高清成片。"

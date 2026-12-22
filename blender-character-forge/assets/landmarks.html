@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'">
+<title>设定图量取 · 角色建模</title>
+<style>
+:root{font:14px/1.55 Inter,system-ui,"Microsoft YaHei",sans-serif;color:#2c2b29;--line:#e4e2dc;--gold:#f6cd41;--paper:#f5f4ef}
+*{box-sizing:border-box}body{margin:0;background:var(--paper)}
+button,.button,input,select{font:inherit;color:inherit;border:1px solid var(--line);background:white;border-radius:9px;padding:9px 13px;min-height:40px}
+button,.button{cursor:pointer;display:inline-flex;align-items:center;justify-content:center;font-weight:600;white-space:nowrap}button:hover,.button:hover{border-color:#807c6a}button:disabled{cursor:default;opacity:.47}
+button:focus-visible,.button:focus-within,input:focus,select:focus{outline:3px solid #fcbd37}
+.dark{background:#262522;border-color:#262522;color:#fff}.gold{background:var(--gold);border-color:var(--gold)}
+input[type=file]{position:absolute;opacity:0;width:1px;height:1px;min-height:1px;padding:0;clip-path:inset(50%)}header{display:flex;align-items:center;background:white;padding:14px 22px;gap:9px;flex-wrap:wrap;border-bottom:1px solid var(--line)}header h1{font-size:19px;letter-spacing:-.5px;margin:0 auto 0 0}header h1:before{content:"";display:inline-block;background:var(--gold);width:13px;height:13px;transform:rotate(45deg);margin:0 13px 1px 2px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 326px;height:calc(100dvh - 72px);min-height:430px}
+section{min-width:0;display:flex;flex-direction:column;padding:14px;gap:10px}nav{display:flex;gap:6px;align-items:center;flex-wrap:wrap}nav button{padding:6px 11px;min-height:34px}nav button[aria-pressed=true]{background:#2b2b29;color:white;border-color:#2b2b29}
+#stage{position:relative;flex:1;overflow:hidden;border-radius:12px;touch-action:none;background-color:#25282c;background-image:radial-gradient(#44474c 1px,transparent 1px);background-size:20px 20px;cursor:crosshair;color:white;min-height:310px}
+#stage.pan{cursor:grab}#stage.drag{cursor:grabbing}#stage.hot{outline:4px solid #f6ce4b}#empty{position:absolute;inset:50% 0 auto;transform:translateY(-50%);text-align:center;color:#b9bdc3;pointer-events:none}#empty b{color:white;font-size:23px;letter-spacing:-.6px}
+#stage img,#stage svg{position:absolute;left:0;top:0;pointer-events:none;user-select:none}#stage svg{width:100%;height:100%}#stage img{max-width:none;transform-origin:0 0}output{margin-left:auto;font-variant-numeric:tabular-nums;color:#625c4d}small{color:#79746b;line-height:1.65}aside{background:white;border-left:1px solid var(--line);padding:18px;overflow:auto;display:flex;flex-direction:column;gap:12px}aside input,aside select{width:100%;margin-top:5px}aside label{font-weight:600}aside h2{font-size:15px;margin:12px 0 0}#info{word-break:break-all;font-size:12px}#list{display:flex;flex-direction:column;gap:6px;min-height:110px;overflow:auto;flex:1}#list>div{display:flex;align-items:center;gap:6px}#list>div>button:first-child{display:block;text-align:left;flex:1;overflow:hidden;text-overflow:ellipsis}#list>div button small{display:block;font:11px/1.6 ui-monospace,monospace}#list .erase{width:30px;padding:3px;min-height:30px}
+#notice{margin:0;padding:9px 11px;border-radius:8px;background:var(--paper);font-size:12px}#status{font:12px ui-monospace,monospace;margin-left:auto}footer{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+@media (max-width:790px){main{display:block}section{height:63vh;min-height:450px}header{padding:12px}header h1{width:100%;font-size:17px}header .button,header button{font-size:13px;flex:1}aside{border:0}#list{min-height:200px}}
+</style>
+<header><h1>设定图量取</h1><label class="button dark">打开图片<input type="file" id="file" accept="image/png,image/jpeg,image/webp"></label><label class="button">载入标注<input type="file" id="json" accept=".json,application/json"></label><button class="gold" id="save" disabled>导出 JSON</button></header>
+<main>
+<section>
+<nav>
+<button data-tool="rect" aria-pressed="true">框选视图</button>
+<button data-tool="point" aria-pressed="false">标记点</button>
+<button data-tool="pan" aria-pressed="false">平移</button>
+<button id="fit">适应画面</button><button id="undo" disabled>撤销</button><output id="coords">—</output>
+</nav>
+<div id="stage" tabindex="0" aria-label="量取工作区，滚轮缩放，空格加拖动平移">
+<div id="empty"><b>拖入一张设定图</b><br>PNG / JPEG / WebP · 文件仅在本机读取</div>
+<img id="picture" draggable="false" alt=""><svg id="marks" aria-hidden="true"></svg>
+</div>
+<footer><small>滚轮缩放　按住空格拖动　Esc 取消　Ctrl / ⌘ + Z 撤销</small><span id="status"></span></footer>
+</section>
+<aside>
+<div id="info">还没有选择图片</div>
+<label>本次标记的名称<input id="label" placeholder="例如，正面全身" maxlength="80"></label>
+<label>所属视图<select id="region"><option value="">整张设定图</option></select></label>
+<p id="notice" role="status">先框出正面、侧面或背面，选中一个视图后再点出瞳孔、下颌和鞋底。</p>
+<div><h2>标注 <span id="total">0</span></h2><small>点击条目定位。矩形按左上角和宽高记录。点位同时保存原图像素与视图内的相对坐标。</small></div>
+<div id="list"></div>
+<small>坐标原点在左上角，向右为 X 正向，向下为 Y 正向。导出文件只含坐标和图像标识，关闭前请保存。</small>
+</aside>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),stage=$('stage'),img=$('picture'),marks=$('marks'),ns='http://www.w3.org/2000/svg';
+let data={version:1,source:null,boxes:[],points:[]},undo=[],mode='rect',drag=null,space=false,z=1,x=0,y=0,changed=false,focus='',url='';
+const msg=t=>$('notice').textContent=t,fmt=n=>Math.round(n*100)/100,clip=(a,l,r)=>Math.min(r,Math.max(l,a));
+function current(){return data.boxes.find(b=>b.id===$('region').value)}
+function choose(t){mode=t;document.querySelectorAll('[data-tool]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tool===mode));stage.classList.toggle('pan',space||t==='pan');$('label').placeholder=t==='rect'?'例如，侧面全身':'例如，左眼瞳孔中心'}
+function fit(box){if(!data.source)return;const [a,b,w,h]=box?box.xywh:[0,0,data.source.width,data.source.height];z=.92*Math.min(stage.clientWidth/w,stage.clientHeight/h);x=stage.clientWidth/2-(a+w/2)*z;y=stage.clientHeight/2-(b+h/2)*z;paint()}
+function svg(tag,attr,txt){let a=document.createElementNS(ns,tag);for(let [k,v] of Object.entries(attr))a.setAttribute(k,v);if(txt!==undefined)a.textContent=txt;marks.appendChild(a)}
+function rect(q,color,text){let [a,b,w,h]=q;let X=x+a*z,Y=y+b*z;svg('rect',{x:X,y:Y,width:w*z,height:h*z,fill:color,'fill-opacity':.025,stroke:color,'stroke-width':2});if(text)svg('text',{x:X+6,y:Y+18,'font-size':13,fill:'#fff','font-weight':650,stroke:'#181818','stroke-width':3,'paint-order':'stroke'},text)}
+function paint(){
+ if(!data.source)return;img.style.transform='translate('+x+'px,'+y+'px) scale('+z+')';marks.replaceChildren();
+ data.boxes.forEach(b=>rect(b.xywh,current()?.id===b.id?'#febc21':'#57cabc',b.label));
+ data.points.forEach((p,i)=>{let a=x+z*p.xy[0],b=y+z*p.xy[1];let color=focus===p.id?'#ffe67b':'#fe4b47';svg('circle',{cx:a,cy:b,r:4,fill:color,stroke:'#fff','stroke-width':1.5});svg('text',{x:a+7,y:b-5,'font-size':12,'font-weight':700,fill:'#fff',stroke:'#191919','stroke-width':3,'paint-order':'stroke'},i+1)});
+ if(drag?.tool==='rect')rect(toRect(drag.start,drag.p),'#ffe46c');
+ $('status').textContent=Math.round(z*100)+'%';
+}
+function remember(){undo.push(JSON.stringify(data));if(undo.length>90)undo.shift();changed=true}
+function refresh(active){
+ const id=active??$('region').value;
+ $('region').replaceChildren(new Option('整张设定图',''));
+ for(let b of data.boxes)$('region').add(new Option(b.label,b.id));
+ $('region').value=data.boxes.some(b=>b.id===id)?id:'';
+ $('list').replaceChildren();$('total').textContent=data.points.length+data.boxes.length;
+ for(let item of [...data.boxes,...data.points]){
+   let row=document.createElement('div'),btn=document.createElement('button'),del=document.createElement('button');
+   btn.textContent=(item.xy?'#'+(1+data.points.indexOf(item))+'　':'▢　')+item.label;
+   let detail=document.createElement('small');detail.textContent=(item.xy||item.xywh).map(fmt).join(' · ');btn.append(detail);
+   btn.onclick=()=>{focus=item.id;if(item.xywh){$('region').value=item.id;choose('point');fit(item)}else{$('region').value=item.box||'';fit({xywh:[item.xy[0]-65,item.xy[1]-65,130,130]})}};
+   del.className='erase';del.textContent='×';del.setAttribute('aria-label','删除 '+item.label);
+   del.onclick=()=>{remember();data.boxes=data.boxes.filter(t=>t.id!==item.id);data.points=data.points.filter(t=>t.id!==item.id);for(let t of data.points)if(t.box===item.id){t.box=null;t.uv=[t.xy[0]/data.source.width,t.xy[1]/data.source.height]}refresh()};
+   row.append(btn,del);$('list').append(row)
+ }
+ $('undo').disabled=!undo.length;$('save').disabled=!data.source;paint()
+}
+function pos(e){const r=stage.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]}
+function raw(a){return [(a[0]-x)/z,(a[1]-y)/z]}
+function bounded(a){return [clip(a[0],0,data.source.width),clip(a[1],0,data.source.height)]}
+function toRect(a,b){return [Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.abs(a[0]-b[0]),Math.abs(a[1]-b[1])].map(fmt)}
+function put(t,start,end){
+ let name=$('label').value.trim(),id='m'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+ if(t==='rect'){
+   const r=toRect(start,end);if(r[2]<2||r[3]<2)return msg('框选范围太小，请拖出矩形。');
+   remember();data.boxes.push({id,label:name||'视图 '+(1+data.boxes.length),xywh:r});refresh(id);msg('已选中该视图。切换到标记点，或者继续框选其他视图。');
+ }else{
+   let b=current(),[u,v,w,h]=b?.xywh||[0,0,data.source.width,data.source.height];
+   const a=(end[0]-u)/w,c=(end[1]-v)/h;
+   if(Math.min(a,c)<0||Math.max(a,c)>1)return msg('落点在当前视图外，请更换视图或重新点击。');
+   remember();data.points.push({id,label:name||'点 '+(1+data.points.length),xy:end.map(fmt),box:b?.id||null,uv:[a,c].map(k=>+k.toFixed(6))});focus=id;refresh();msg('已标记在「'+(b?.label||'整张设定图')+'」中。')
+ }
+ $('label').value='';$('list').scrollTop=$('list').scrollHeight
+}
+stage.onpointerdown=e=>{
+ if(!data.source||drag||e.button>1)return;
+ let p=pos(e),a=raw(p),b=bounded(a),t=space||e.button===1?'pan':mode;
+ if(t!=='pan'&&(a[0]!==b[0]||a[1]!==b[1]))return;
+ stage.focus();stage.setPointerCapture(e.pointerId);drag={pointer:e.pointerId,tool:t,x,y,at:p,start:b,p:b};if(t==='pan')stage.classList.add('drag')
+};
+stage.onpointermove=e=>{if(!data.source)return;
+ const p=pos(e),a=raw(p);$('coords').textContent=a.map(fmt).join(' × ');
+ if(!drag||e.pointerId!==drag.pointer)return;
+ if(drag.tool==='pan'){x=drag.x+p[0]-drag.at[0];y=drag.y+p[1]-drag.at[1]}else drag.p=bounded(a);paint()
+};
+stage.onpointerup=e=>{
+ if(!drag||drag.pointer!==e.pointerId)return;let d=drag;drag=null;stage.classList.remove('drag');
+ if(d.tool!=='pan')put(d.tool,d.start,bounded(raw(pos(e))));paint()
+};
+function cancel(){drag=null;stage.classList.remove('drag');paint()}
+stage.onpointercancel=cancel;
+stage.addEventListener('wheel',e=>{if(!data.source||drag)return;e.preventDefault();const p=pos(e),a=raw(p);z=clip(z*Math.exp(-e.deltaY*.00185),.008,48);x=p[0]-z*a[0];y=p[1]-z*a[1];paint()},{passive:false});
+document.onkeydown=e=>{
+ if(['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName))return;
+ if(e.code==='Space'&&e.target.tagName!=='BUTTON'){e.preventDefault();space=true;choose(mode)}
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();$('undo').click()}
+ if(e.key==='Escape')cancel()
+};
+onkeyup=e=>{if(e.code==='Space'){space=false;choose(mode)}};
+onblur=()=>{space=false;cancel();choose(mode)};
+$('fit').onclick=()=>fit();$('region').onchange=()=>fit(current());document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>choose(b.dataset.tool));
+$('undo').onclick=()=>{if(undo.length){data=JSON.parse(undo.pop());changed=true;refresh();msg('已撤销上一步。')}};
+function valid(j){
+ if(j?.version!==1||j.source?.height!==data.source?.height||j.source?.width!==data.source?.width||!Array.isArray(j.boxes)||!Array.isArray(j.points))throw Error('画布尺寸或版本不一致。');
+ if(data.source.sha256&&j.source.sha256&&j.source.sha256!==data.source.sha256)throw Error('图像指纹不一致，请打开标注所对应的图片。');
+ const ids=new Set(),okv=(a,n)=>Array.isArray(a)&&a.length===n&&a.every(Number.isFinite);
+ for(let o of [...j.boxes,...j.points]){
+  if(typeof o.label!=='string'||typeof o.id!=='string'||!o.id||ids.has(o.id))throw Error('标注标识或名称错误。');ids.add(o.id)
+ }
+ for(let b of j.boxes){
+  if(!okv(b.xywh,4))throw Error('视图坐标错误。');let [l,t,w,h]=b.xywh;
+  if(w<=0||h<=0||l<0||t<0||l+w>data.source.width+.02||t+h>data.source.height+.02)throw Error('视图超出画布。')
+ }
+ for(let p of j.points)if(!okv(p.xy,2)||!okv(p.uv,2)||p.xy[0]<0||p.xy[1]<0||p.xy[0]>j.source.width||p.xy[1]>j.source.height||p.uv.some(a=>a<0||a>1)||(p.box&&!j.boxes.some(b=>b.id===p.box)))throw Error('点坐标或所属视图错误。')
+}
+async function open(file){
+ if(!file)return;
+ try{
+ if(file.type==='application/json'||/\.json$/i.test(file.name)){
+   if(!data.source)throw Error('请先打开对应图片。');
+   const root=JSON.parse(await file.text());valid(root);remember();data.boxes=root.boxes;data.points=root.points;refresh('');fit();changed=false;msg('已载入标注。');return
+ }
+ if(!/^image\/(png|jpeg|webp)$/.test(file.type))throw Error('请使用 PNG、JPEG、WebP 或本工具的 JSON。');
+ if(changed&&!confirm('尚未导出的标注会被清空。继续打开另一张图片？'))return;
+ const tmp=URL.createObjectURL(file),probe=new Image();probe.src=tmp;await probe.decode();
+ let sha=null;if(crypto.subtle)sha=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await file.arrayBuffer()))).map(x=>x.toString(16).padStart(2,'0')).join('');
+ if(url)URL.revokeObjectURL(url);url=tmp;img.src=url;
+ data={version:1,source:{file:file.name,width:probe.naturalWidth,height:probe.naturalHeight,sha256:sha},boxes:[],points:[]};
+ $('info').textContent=file.name+'　'+data.source.width+' × '+data.source.height;$('empty').hidden=true;undo=[];changed=false;refresh();choose('rect');fit();msg('拖出一个矩形，取出需要比对的角色区域。');
+ }catch(err){msg(err.message)}
+}
+for(let n of ['file','json'])$(n).onchange=e=>{open(e.target.files[0]);e.target.value=''};
+stage.ondragover=e=>{e.preventDefault();stage.classList.add('hot')};
+stage.ondragleave=()=>stage.classList.remove('hot');
+stage.ondrop=e=>{e.preventDefault();stage.classList.remove('hot');open(e.dataTransfer.files[0])};
+$('save').onclick=()=>{
+ const a=document.createElement('a'),src=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
+ a.href=src;a.download=data.source.file.replace(/\.[^.]+$/,'')+'.anchors.json';a.click();setTimeout(()=>URL.revokeObjectURL(src),2000);changed=false;msg('已请求保存标注。');
+};
+onbeforeunload=e=>{if(changed){e.preventDefault();e.returnValue=''}};
+new ResizeObserver(()=>fit(current())).observe(stage);
+</script></html>

@@ -1,0 +1,23 @@
+# Only package sources and repository metadata are tracked.
+/*
+!/.gitattributes
+!/.gitignore
+!/README.md
+!/blender-character-forge/
+/blender-character-forge/*
+!/blender-character-forge/SKILL.md
+!/blender-character-forge/agents/
+!/blender-character-forge/assets/
+!/blender-character-forge/references/
+!/blender-character-forge/scripts/
+/blender-character-forge/agents/*
+!/blender-character-forge/agents/openai.yaml
+/blender-character-forge/assets/*
+!/blender-character-forge/assets/*.html
+!/blender-character-forge/assets/*.py
+/blender-character-forge/references/*
+!/blender-character-forge/references/*.md
+/blender-character-forge/scripts/*
+!/blender-character-forge/scripts/*.py
+!/blender-character-forge/scripts/*.ps1
+!/blender-character-forge/scripts/*.sh

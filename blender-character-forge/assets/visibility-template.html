@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>遮挡检查</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f7f6f1;color:#252824;font:15px/1.6 system-ui,"Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}main{max-width:1340px;margin:auto;padding:clamp(14px,3.7vw,54px)}
+h1,h2,p,figure{margin:0}h1{font-size:clamp(28px,3.2vw,48px);line-height:1.27;letter-spacing:-.03em}h2{font-size:19px}p{color:#5c615c}
+.top,header,.line,.tools{display:flex;gap:12px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+header{align-items:flex-end;padding:13px 0 23px}small{font-size:12px;font-weight:650;color:#6b706a}
+button,a{appearance:none;border:0;border-radius:24px;text-decoration:none;color:inherit;background:#e9e9e2;font:600 14px/1.4 system-ui,sans-serif;cursor:pointer;padding:10px 18px;display:inline-block}
+button:hover,a:hover{background:#e0ded8}button:focus-visible,a:focus-visible{outline:3px solid #737b7e;outline-offset:2px}
+.tools{justify-content:flex-start;padding:14px 0;border-top:1px solid #d8d7cd;gap:8px}
+label{display:flex;gap:5px;margin-left:auto;align-items:center;cursor:pointer}
+input{accent-color:#252824}
+#panes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:23px;max-width:calc(146vh + 23px);margin:auto}
+#panes.single{grid-template-columns:minmax(0,1fr);max-width:min(76vh,720px)}
+figure{display:grid;gap:10px;min-width:0}
+figure .view{display:block;aspect-ratio:1;padding:0;position:relative;overflow:hidden;border-radius:16px;background:#404040}
+img{display:block;width:100%;height:auto}
+.view i{position:absolute;pointer-events:none;border:2px solid #ffe545;box-shadow:0 0 0 1px #1c1515;outline:1px solid #231a2230}
+.off .view i{display:none}
+figure .line{gap:7px}figure b{font-size:23px;line-height:1.2}figcaption{font-size:14px}
+#grid{display:flex;gap:6px;flex-wrap:wrap;margin:13px 0 18px}
+#grid button{border-radius:8px;min-width:57px;font-size:13px;padding:9px}
+#grid .old{background:#ffe7ae}
+#grid .hit{background:#f3c0bc}
+#grid button[aria-pressed=true]{background:#202723;color:white}
+section{margin-top:28px;padding-top:17px;border-top:1px solid #d8d7cd}
+#note,.small{font-size:14px}
+#index{background:#ffd34b;font-weight:700;padding:8px 14px;border-radius:9px}
+#list{display:grid;gap:6px;font-size:14px}
+details{margin:20px 0;border-top:1px solid #d8d7cd;padding-top:16px}
+summary{cursor:pointer;font-weight:700}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}
+@media(max-width:720px){main{padding-bottom:22px}.tools button{font-size:12px;padding:9px 12px}.tools label{font-size:13px}#panes{gap:9px}figure .view{border-radius:9px}figure b,h2{font-size:16px}figcaption{font-size:12px}figcaption>.line:last-of-type{font-size:12px}#index{font-size:13px}figure small{font-size:11px}.line{gap:5px}#position{font-size:16px}}
+</style></head>
+<body><main>
+<div class="top"><small id="object"> </small><small id="count"> </small></div>
+<header><h1 id="title"></h1><div class="line"><b id="position"></b><span id="index"></span></div></header>
+<div class="tools"><button id="previous" aria-label="上一个角度">←</button><button id="next" aria-label="下一个角度">→</button>
+<button id="a">左图占比最高</button><button id="b">右图占比最高</button><button id="region">最大连片</button>
+<label><input type="checkbox" id="box" checked>标出最大区域</label></div>
+<div id="panes" aria-live="polite"></div>
+<section><div class="line"><h2>切换观察角度</h2><p id="note"></p></div><div id="grid"></div><div id="list"></div></section>
+<section><h2>读图方法</h2>
+<p class="small">红色标记被监测的区域，蓝色和青色是检查集合内的其他几何和曲线，绿色为外部遮挡物。占比按红色像素数除以监测集合的可见像素总数计算。连片按相邻红色像素统计。<span id="action">点击图片看原始检查图。</span>方向键可逐张查看。</p>
+<p class="small">单像素采样会受分辨率和视角影响。未检出只代表这些样本，仍需回到实际渲染核对轮廓、发流、接触和明暗。</p></section>
+<details><summary>构图、模型摘要与检查范围</summary><pre id="meta"></pre></details>
+</main><script>
+'use strict';
+const data=@@DATA@@,runs=data.tests,base=runs[0],last=runs.at(-1),pair=runs.length===2;
+const geo=base.setup,rows=base.rows,keys=rows.map(x=>x.id),total=rows.length;
+const $=id=>document.getElementById(id),fmt=n=>n.toLocaleString('zh-CN');
+function elt(tag,parent,label,cls){
+ const n=document.createElement(tag);
+ if(cls)n.className=cls;
+ if(label!==undefined)n.textContent=label;
+ parent.append(n);return n
+}
+function max(t,k){return t.rows.reduce((p,c)=>p[k]>=c[k]?p:c)}
+const label=r=>r.label+(r.no_fine?' · 隐藏曲线':'');
+const counts=r=>r.rows.filter(v=>v.x===0).length;
+document.title=$('title').textContent=data.title;
+if(data.embedded)$('action').textContent='点击图片下载原始检查图。';
+$('object').textContent=geo.focus+'　/　'+geo.watch.join(' + ');
+$('count').textContent=total+' 个机位　 /　'+geo.resolution+' × '+geo.resolution;
+$('meta').textContent=JSON.stringify({setup:geo,sources:runs.map(t=>({file:t.model,sha256:t.source,hideCurves:t.no_fine})),embedded:data.embedded},null,2);
+$('note').textContent=pair?'粉红表示右图仍可见，浅黄表示仅左图可见，黑色为当前角度。':'粉红表示检出，黑色为当前角度。';
+if(!pair){$('panes').className='single';$('a').textContent='占比最高';$('b').style.display='none'}
+let current=0;
+function pick(id){location.hash=id}
+function step(k){pick(keys[(current+k+total)%total])}
+$('previous').onclick=()=>step(-1);$('next').onclick=()=>step(1);
+$('a').onclick=()=>pick(max(base,'p').id);
+$('b').onclick=()=>pick(max(last,'p').id);$('region').onclick=()=>pick(max(last,'area').id);
+$('box').onchange=e=>$('panes').classList.toggle('off',!e.target.checked);
+document.addEventListener('keydown',e=>{if(!e.altKey&&!e.metaKey&&!e.ctrlKey){if(e.key==='ArrowRight')step(1);if(e.key==='ArrowLeft')step(-1)}});
+for(const t of runs){
+ const peak=max(t,'p');
+ elt('p',$('list'),label(t)+'　 /　'+counts(t)+' 个机位未检出，共 '+total+' 个。最高占比 '+peak.p+'%（'+peak.id+'），最大连片 '+fmt(max(t,'area').area)+' 像素。')
+}
+const buttons=rows.map((v,j)=>{
+ const button=elt('button',$('grid'),v.id,last.rows[j].x?'hit':v.x?'old':'');
+ button.title='方位 '+v.az+'°，相机高度角 '+v.el+'°　'+runs.map(g=>fmt(g.rows[j].x)).join(' → ')+' px';
+ button.onclick=()=>pick(v.id);return button
+});
+const panels=runs.map(t=>{
+ const wrap=elt('figure',$('panes'));
+ const view=elt('a',wrap,undefined,'view');view.target='_blank';view.rel='noopener';
+ const image=elt('img',view),mark=elt('i',view);
+ const cap=elt('figcaption',wrap),row=elt('div',cap,undefined,'line');
+ elt('h2',row,label(t));const percent=elt('b',row);const info=elt('p',cap);
+ return v=>{
+  image.alt=t.label+' / '+v.id;image.src=v.url;
+  view.href=v.url;
+  if(data.embedded)view.download=v.id+'.png';
+  percent.textContent=v.p+'%';
+  info.textContent=fmt(v.x)+' / '+fmt(v.n)+' 像素　·　最大连片 '+fmt(v.area);
+  mark.hidden=!v.box;
+  if(v.box){
+   const [x,y,r,b]=v.box;const scale=k=>k/geo.resolution*100+'%';const pad=geo.resolution*.012;
+   Object.assign(mark.style,{left:scale(x-pad),top:scale(y-pad),width:scale(1+r-x+2*pad),height:scale(1+b-y+2*pad)})
+  }
+ }
+});
+function draw(){
+ const str=location.hash.slice(1),defaultKey=max(last,'p').x?max(last,'p').id:max(base,'p').id;
+ current=keys.indexOf(keys.includes(str)?str:defaultKey);
+ const frame=rows[current];
+ $('position').textContent='方位 '+frame.az+'°　/　高度角 '+frame.el+'°';
+ $('index').textContent=(current+1)+' / '+total;
+ panels.forEach((show,i)=>show(runs[i].rows[current]));
+ buttons.forEach((b,j)=>b.setAttribute('aria-pressed',String(j===current)));
+}
+addEventListener('hashchange',draw);draw()
+</script></body></html>

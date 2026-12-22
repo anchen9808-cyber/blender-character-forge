@@ -1,0 +1,4 @@
+* text=auto eol=lf
+# Preserve the verified package byte for byte, even with core.autocrlf enabled.
+blender-character-forge/** -text
+blender-character-forge/agents/openai.yaml whitespace=cr-at-eol

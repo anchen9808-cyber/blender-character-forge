@@ -1,0 +1,75 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>固定机位对齐检查</title>
+<style>
+:root{font:15px/1.65 system-ui,"Microsoft YaHei UI",sans-serif;color:#242421;background:#f5f4ef}
+*{box-sizing:border-box}body{max-width:1410px;padding:clamp(14px,3.5vw,65px);margin:auto}h1{margin:10px 0;font-size:clamp(26px,3.2vw,44px);line-height:1.2;letter-spacing:-.04em}p{margin:8px 0;color:#64645e}
+small{letter-spacing:.12em;font-weight:700;color:#747368}
+header,#bar,nav{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;align-items:center}
+button,a{padding:10px 18px;background:#e9e8e0;border-radius:100px;white-space:nowrap;text-decoration:none;color:#20231f;font:600 13px system-ui;border:none;cursor:pointer}
+button:hover,a:hover{background:#f7d456}nav{gap:5px}button[aria-pressed=true]{background:#232321;color:white}
+#bar{position:sticky;top:0;z-index:5;background:#f5f4efed;backdrop-filter:blur(16px);padding:15px 0;margin:13px 0;border-block:1px solid #deded7}
+.measure{display:flex;gap:12px;align-items:center;flex:1;min-width:240px;max-width:600px;font-size:13px;font-weight:600}
+input{min-width:90px;accent-color:#222;flex:1;cursor:pointer}
+#views{display:flex;flex-wrap:wrap;gap:18px;justify-content:center;align-items:start;--alpha:.5;padding:10px 0}
+figure{margin:0;flex:1 0 235px;max-width:min(535px,96vw)}
+.art{position:relative;width:100%;overflow:hidden;background:white;border-radius:12px;isolation:isolate}
+.art img{display:block;position:absolute;max-width:none}
+.ref{position:absolute;overflow:hidden}
+.model{width:100%;height:100%;inset:0;opacity:var(--alpha)}
+.line{position:absolute;pointer-events:none;inset:0;background:linear-gradient(to right,transparent calc(var(--cx) - .5px),#178dafbb calc(var(--cx) - .5px) calc(var(--cx) + .5px),transparent calc(var(--cx) + .5px))}
+.line:before{content:'';position:absolute;top:var(--top);bottom:calc(100% - var(--bottom));left:0;right:0;border-block:1.5px dashed #c65e19ab}
+.hide .line{display:none}
+figcaption{margin-top:11px;display:flex;justify-content:space-between;gap:10px;align-items:center;font-size:13px}
+figcaption a{padding:7px 12px}
+footer{padding-top:17px;border-top:1px solid #dadad3;font-size:13px;margin-top:20px}
+@media(max-width:705px){#bar{gap:10px}.measure{max-width:none;order:-1;width:100%;flex:unset}button,a{padding:8px 12px}#views{gap:25px}figure{flex-basis:100%;max-width:min(390px,44vh)}header>nav{font-size:12px}nav{gap:4px}}
+</style></head><body>
+<header><div><small>ORTHOGRAPHIC / VIEW MATCH</small><h1>三维模型与原画对齐</h1></div><nav><a id="refLink" href="#">原始设定图 ↗</a><a id="metadata" href="#">相机参数 ↗</a></nav></header>
+<p>来回拖动滑杆，比较额发、肩线、下颌、服饰与脚底。蓝线是预设中轴，橙线标出参考高度。</p>
+<div id="bar"><nav aria-label="显示方式"><button data-value="0">原图</button><button data-value="50">叠加</button><button data-value="100">模型</button></nav><div class="measure"><label for="fade">模型占比</label><input id="fade" type="range" min="0" max="100" value="50"><output id="value" for="fade">50%</output></div><button id="guide" aria-pressed="true">参考线</button></div>
+<section id="views"></section>
+<footer><p>每个框独立换算像素与场景单位，只用同一站姿的正交相机。留白用来检查超出参考框的发梢和鞋子。原图可能含有透视或姿态变化，线条错开需结合部位判断。拖动各层不会修改 Blender 文件。</p></footer>
+<script>
+const data=@@DATA@@;
+document.getElementById('metadata').href=encodeURIComponent(data.metadata);
+const by=id=>document.getElementById(id),root=by('views'),pct=v=>v*100+'%';
+by('refLink').href=data.reference;
+for(const item of data.views){
+  const fig=document.createElement('figure');
+  fig.innerHTML='<div class="art"><div class="ref"><img alt="参考"></div><img class="model" alt="模型"><div class="line"></div></div><figcaption><strong></strong><a>放大渲染 ↗</a></figcaption>';
+  const box=fig.firstChild,crop=box.firstChild,im=crop.firstChild,model=crop.nextElementSibling;
+  const [w,h]=item.frame,[x,y,a,b]=item.xywh,[px,py]=item.padding;
+  box.style.aspectRatio=w+'/'+h;
+  Object.assign(crop.style,{left:pct(px/w),top:pct(py/h),width:pct(a/w),height:pct(b/h)});
+  Object.assign(im.style,{left:pct(-x/a),top:pct(-y/b),width:pct(data.width/a)});
+  im.src=data.reference;model.src=item.filename;
+  for(const [key,n] of Object.entries({cx:(item.axis_x-x+px)/w,top:(item.top-y+py)/h,bottom:(item.bottom-y+py)/h}))box.style.setProperty('--'+key,pct(n));
+  fig.querySelector('strong').textContent=item.box+'　'+item.azimuth+'°';
+  fig.querySelector('a').href=item.filename;
+  root.append(fig);
+}
+function set(v){root.style.setProperty('--alpha',Number(v)/100);by('value').textContent=v+'%';by('fade').value=v;document.querySelectorAll('[data-value]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.value===String(v)))}
+by('fade').oninput=e=>set(e.target.value);
+document.querySelectorAll('[data-value]').forEach(b=>b.onclick=()=>set(b.dataset.value));
+by('guide').onclick=()=>by('guide').setAttribute('aria-pressed',!root.classList.toggle('hide'));
+function commonScale(){
+ const figures=Array.from(root.children),columns=data.views;
+ const vw=root.clientWidth,n=columns.length;
+ const flat=vw>670&&n<=5;
+ const ratio=v=>v.frame[0]/(v.bottom-v.top),lead=v=>(v.top-v.xywh[1]+v.padding[1])/(v.bottom-v.top);
+ const width=columns.reduce((a,v)=>a+ratio(v),0);
+ const height=flat?Math.min(860,(vw-(n-1)*18-2)/width):Math.min(vw/Math.max(...columns.map(ratio)),window.innerHeight*.73);
+ const top=Math.max(...columns.map(lead));
+ figures.forEach((f,i)=>{
+   f.style.flex='0 0 '+(ratio(columns[i])*height)+'px';
+   f.style.maxWidth='none';
+   f.style.marginTop=flat?((top-lead(columns[i]))*height)+'px':'0px';
+ });
+ root.style.flexDirection=flat?'row':'column';
+ root.style.alignItems=flat?'start':'center';
+ if(!flat)figures.forEach((f,i)=>{f.style.flex='none';f.style.width=(ratio(columns[i])*height)+'px'});
+ else figures.forEach(f=>f.style.removeProperty('width'));
+}
+commonScale();window.addEventListener('resize',commonScale);
+set(50)
+</script></body></html>
