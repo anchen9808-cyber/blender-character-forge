@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>角色工坊 · 原画核对</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#202d2e;background:#f3f1eb;font:15px/1.68 "Segoe UI","Microsoft YaHei",sans-serif}button{cursor:pointer;border:1px solid #bdc5be;border-radius:24px;font:inherit;font-weight:600;padding:.47em 1.1em;color:inherit;background:transparent;transition:.2s}button:hover{background:#fff}button[aria-pressed=true]{background:#173936;color:#fff;border-color:#173936}button:focus-visible,input:focus-visible{outline:3px solid #bc622a;outline-offset:4px}main{width:min(1440px,94%);margin:0 auto;padding:28px 0 64px}
+header,.row,.cluster,.controls,figcaption{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.cluster{justify-content:flex-start;gap:6px}header{padding:4px 0 21px;border-bottom:1px solid #486059}h1,h2,p,figure{margin:0}h1{font-size:clamp(24px,3vw,38px);letter-spacing:-.04em;line-height:1.3;font-weight:790}h2{font-size:21px;line-height:1.5}small,.muted{font-size:13px;color:#536a65}b.tag{font-size:12px;letter-spacing:.17em;text-transform:uppercase;font-weight:700;color:#84502b;display:block;margin-bottom:4px}.controls{padding:17px 0}.controls button{font-size:14px}.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.plate{background:#ebecee;overflow:hidden;position:relative;display:flex;align-items:center;justify-content:center;border-radius:14px;isolation:isolate;height:min(69vh,784px);min-height:460px}.plate svg{width:100%;height:100%;display:block}.plate{cursor:zoom-in}.plate img{width:100%;height:100%;object-fit:contain}
+figcaption{padding:10px 2px;font-size:15px;line-height:1.5}figcaption span{font-weight:700}.label{display:inline-block;font:600 12px/1.3 Consolas,monospace;color:#a55428;margin-right:9px}
+.tune{border-top:1px solid #d5d9d2;border-bottom:1px solid #d5d9d2;padding:17px 0;margin:12px 0 26px;display:flex;align-items:center;gap:18px;flex-wrap:wrap}.tune label{display:flex;align-items:center;gap:12px;font-size:14px}input{accent-color:#8d4525}input[type=range]{width:clamp(115px,22vw,345px)}input[type=checkbox]{width:17px;height:17px}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:48px}.split p{margin:12px 0;color:#50665f}table{margin:17px 0;width:100%;border-collapse:collapse;text-align:right;font-variant-numeric:tabular-nums}th,td{padding:9px 3px;border-bottom:1px solid #d3d9d2}th{font-size:12px;color:#445951}th:first-child,td:first-child{text-align:left}td:last-child{font-weight:700;color:#93411d}ul{margin:12px 0;padding-inline-start:20px}li{padding:3px 0}li::marker{color:#a95123}
+dialog{padding:0;border:0;border-radius:12px;max-width:97vw;max-height:95vh;background:#fff;color:#19312d}dialog::backdrop{background:#112c2de8}dialog img{width:100%;height:81vh;object-fit:contain;display:block}dialog.large img{width:auto;min-width:100%;height:auto;object-fit:initial}dialog .row{position:sticky;left:0;top:0;background:white;padding:10px 16px;z-index:3}dialog .row button{font-size:13px}footer{margin-top:30px;border-top:1px solid #c9d1c9;padding:15px 0;color:#6a7672;font-size:13px}.note{font-size:13px;color:#63746f}
+[hidden]{display:none!important}
+@media(max-width:780px){main{padding-top:14px}.two{gap:6px}.plate{height:64vw;min-height:0;border-radius:8px}figcaption{padding:8px 1px;gap:3px;display:block}figcaption small{display:block;font-size:11px}figcaption span{font-size:14px}.controls{gap:9px;padding:12px 0}.controls button,button{font-size:13px;padding:.42em .8em}.tune{gap:9px;padding:12px 0;margin-top:6px}.split{display:block}.split section{margin-bottom:24px}b.tag{font-size:10px}header{padding-bottom:14px}.plate img{object-fit:contain}}
+</style></head><body>
+<main><header><div><b class="tag">Character Forge　 /　 Reference study</b><h1 id="title"></h1></div><div class="cluster"><button id="sheet">角色资产图 ↗</button><button id="orig">查看原画 ↗</button></div></header>
+<div class="controls"><div class="cluster" id="modes"></div><div class="cluster" id="views"></div></div>
+<div class="two">
+<figure><div id="source" class="plate"></div><figcaption><span><i class="label">01</i>原画</span><small id="dim"></small></figcaption></figure>
+<figure><div id="model" class="plate"></div><figcaption><span id="caption"></span><small id="counter"></small></figcaption></figure>
+</div>
+<div class="tune" id="tune"><label>叠入原画<input type="range" id="fade" min="0" max="100" value="0" aria-label="右侧原画叠加比例"><output id="pct">0%</output></label><button id="reset">还原</button><label id="markers"><input type="checkbox" id="points">标出测量点</label><small>两图按头顶、鞋底和中轴对齐</small></div>
+<div class="split"><section><h2>造型核对</h2><ul id="traits"></ul><p id="unknown"></p><p id="other" class="note"></p></section>
+<section id="measure"><h2>正面投影偏差</h2><table><thead><tr><th>测量点</th><th>原画坐标</th><th id="first">初稿</th><th>当前版本</th></tr></thead><tbody id="rows"></tbody></table><p class="note">单位为原画像素，左右按画面方向。使用正面相机投影物件中心或表面极点，再量到手动标注位置的直线距离。角度、遮挡和选点均会影响结果。缺少对应物件时显示「—」。</p></section></div>
+<footer>请逐项对照眉眼神态、发丝走向、衣服厚度及侧背轮廓。点击右侧图可查看原尺寸渲染。</footer>
+</main>
+<dialog id="modal"><div class="row"><strong id="detailTitle"></strong><div class="cluster"><button id="scale">原尺寸</button><button id="close">关闭 ×</button></div></div><img alt="细节" id="large"></dialog>
+<script type="application/json" id="data">@@FIGURE_DATA@@</script>
+<script>
+'use strict'
+const $=id=>document.getElementById(id), data=JSON.parse($('data').textContent)
+$('data').remove()
+const [w,h]=data.size, base=data.frames[0],last=data.frames[data.frames.length-1], first=base!==last, hasColor=!!last.views['color.front']
+let mode=hasColor?'color':'clay',view='front'
+$('title').textContent=data.title+' · 原画核对';document.title=$('title').textContent;$('dim').textContent=w+' × '+h+' px'
+const labels={front:'正面',side:'侧面',back:'背面',rear34:'斜后',portrait:'半身',eyes:'眉眼',crown:'发顶',rear:'后发',mouth:'嘴角',contact:'衣饰',boots:'鞋履'}
+const make=(t,p,txt)=>{let e=document.createElement(t);p.append(e);e.textContent=txt;return e}
+for(const item of data.identity)make('li',$('traits'),item)
+$('unknown').textContent=data.unknown.join(' ')
+$('other').textContent='R'+last.index+'　'+last.triangles.toLocaleString('zh-CN')+' 个三角面。'+(last.signed?'该轮已记录逐图复核。':'该轮待复核。')
+const keys=Object.keys(data.landmarks)
+for(const key of ['measure','markers'])$(key).hidden=!keys.length
+$('first').hidden=!first
+function gap(fr,k){const a=fr.samples?.[k],b=data.landmarks[k].target;return a?Math.hypot(a[0]-b[0],a[1]-b[1]).toFixed(1)+' px':'—'}
+for(const k of keys){let tr=make('tr',$('rows'),'');tr.title=data.landmarks[k].obj;make('td',tr,data.landmarks[k].label);make('td',tr,data.landmarks[k].target.join(', '));if(first)make('td',tr,gap(base,k));make('td',tr,gap(last,k))}
+const ns='http://www.w3.org/2000/svg'
+function shape(p,n,attrs){const el=document.createElementNS(ns,n);for(const [k,v] of Object.entries(attrs))el.setAttribute(k,v);p.append(el);return el}
+function paint(id,src,rect,frame){
+ const area=$(id);area.replaceChildren()
+ const [left,top,width,height]=data.main
+ const svg=shape(area,'svg',{viewBox:[left,top,width,height].join(' '),preserveAspectRatio:'xMidYMid meet',role:'img','aria-label':id==='source'?'原画':'正面模型'})
+ const scene=shape(svg,'g',{'clip-path':'url(#clip'+id+')'})
+ const add=(file,r,opacity=1)=>shape(scene,'image',{x:r[0],y:r[1],width:r[2],height:r[3],href:file,preserveAspectRatio:'none',opacity})
+ const clip=shape(svg,'clipPath',{id:'clip'+id});shape(clip,'rect',{x:left,y:top,width,height})
+
+ add(src,rect);if(frame)add(data.source,[0,0,w,h],Number($('fade').value)/100).id='under'
+ const group=shape(scene,'g',{class:'samples',opacity:$('points').checked?1:0})
+ for(const k of keys){
+   const target=data.landmarks[k].target,p=frame?frame.samples?.[k]:target
+   if(!p)continue
+   const size=height*.0065
+   const ring=shape(group,'circle',{cx:p[0],cy:p[1],r:size,fill:'none',stroke:frame?'#71f4e4':'#ff6e28','stroke-width':size*.32})
+   shape(ring,'title',{}).textContent=data.landmarks[k].label
+   if(frame){shape(group,'line',{x1:p[0],y1:p[1],x2:target[0],y2:target[1],stroke:'#ff6e28','stroke-width':size*.28});shape(group,'circle',{cx:target[0],cy:target[1],r:size*.28,fill:'#ff6e28'})}
+ }
+}
+const mainKeys=['front','side','back','rear34','portrait','eyes','crown','rear','mouth','contact','boots']
+function select(parent,options,fn){for(let [key,name] of options){const b=make('button',$(parent),name);b.dataset.key=key;b.onclick=()=>fn(key)}}
+const opts=[['initial','初稿'],['clay','白模'],['color','彩模']].filter(([k])=>k==='initial'?first:!!last.views[k+'.front'])
+select('modes',opts,k=>{mode=k;if(k==='initial'||!last.views[k+'.'+view])view='front';render()})
+select('views',mainKeys.filter(k=>last.views['clay.'+k]).map(k=>[k,labels[k]]),k=>{view=k;if(mode==='initial')mode='clay';render()})
+function render(){
+ const frame=mode==='initial'?base:last,key=(mode==='initial'?'clay':mode)+'.'+view,src=frame.views[key]
+ $('tune').hidden=view!=='front'
+ if(view==='front')paint('model',src,frame.rect,frame)
+ else{const elem=make('img',document.createDocumentFragment(),'');elem.src=src;elem.alt=labels[view];$('model').replaceChildren(elem)}
+ $('caption').textContent=opts.find(v=>v[0]===mode)[1]+' · '+labels[view]
+ $('counter').textContent='R'+frame.index+' / Cycles'
+ $('model').onclick=()=>show(src,$('caption').textContent)
+ for(const [id,val] of [['views',view],['modes',mode]])for(const b of $(id).children)b.setAttribute('aria-pressed',String(b.dataset.key===val))
+}
+function show(src,title){$('modal').classList.remove('large');$('scale').textContent='原尺寸';$('large').src=src;$('detailTitle').textContent=title;$('modal').showModal();$('modal').scrollTop=0}
+$('sheet').hidden=!data.sheet;$('sheet').onclick=()=>show(data.sheet,'角色资产图')
+$('orig').onclick=$('source').onclick=()=>show(data.source,'角色原画')
+$('scale').onclick=()=>{$('scale').textContent=$('modal').classList.toggle('large')?'适合窗口':'原尺寸'}
+$('close').onclick=()=>$('modal').close()
+$('fade').oninput=()=>{$('pct').textContent=$('fade').value+'%';$('under')?.setAttribute('opacity',Number($('fade').value)/100)}
+$('points').onchange=()=>{for(const g of document.querySelectorAll('.samples'))g.setAttribute('opacity',$('points').checked?1:0)}
+$('reset').onclick=()=>{$('fade').value=0;$('fade').oninput();$('points').checked=false;$('points').onchange()}
+paint('source',data.source,[0,0,w,h]);render()
+</script></body></html>

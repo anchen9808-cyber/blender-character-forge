@@ -238,11 +238,12 @@ PRESETS = {
     "pupil":   ("101010", .238, 0., .021, .072,0.,  0.,  "pupil"),
     "glint":   ("ffffff", .185, 0., .021, .29, 0.,  0.,  "white"),
 }
+# A single neutral sculpt master across all casts, including rear rim light.
 CLAY = {
-    "body": ("e0ded9",.58,.29), "satin": ("c3c2bf",.49,.36),
-    "iris": ("aaa6a4",.54,.33), "white": ("f9f8f1",.48,.35),
-    "pupil": ("6a6c6f",.361,.273), "rim": ("868485",.44,.28),
-    "hair": ("d1d0ce",.574,.25), "fabric": ("d9d8d5",.76,.27), "brow": ("b7b6b5",.38,.38)
+    "body": ("dedede",.58,.29), "satin": ("c2c2c2",.49,.36),
+    "iris": ("a6a6a6",.54,.33), "white": ("f8f8f8",.48,.35),
+    "pupil": ("6c6c6c",.361,.273), "rim": ("858585",.44,.28),
+    "hair": ("cfcfcf",.574,.25), "fabric": ("d8d8d8",.76,.27), "brow": ("b6b6b6",.38,.38)
 }
 
 
@@ -551,13 +552,14 @@ def light_rig(scene, collection, base, height, clay=False, detailed=False, profi
     Locations and widths are fractions of total height. Aim detail cards using
     the registered view targets from this particular asset.
     """
+    if clay:profile="neutral"
     z=height
     anchor=Vector(base)
     def at(x):
         return anchor+Vector(x)*z
     def light(label, pos, target, power, wh, tint):
         return area(collection,label,at(pos),at(target),power*height*height,
-            (wh[0]*z,wh[1]*z),tint)
+            (wh[0]*z,wh[1]*z),(1.,1.,1.) if clay else tint)
     world=bpy.data.worlds.new("Studio · Sky")
     scene.world=world
     world_tree=nodes_on(world)
@@ -566,7 +568,7 @@ def light_rig(scene, collection, base, height, clay=False, detailed=False, profi
         bg=world_tree.nodes.new("ShaderNodeBackground")
         out=world_tree.nodes.new("ShaderNodeOutputWorld")
         world_tree.links.new(bg.outputs[0],out.inputs["Surface"])
-    bg.inputs["Color"].default_value=(.75,.816,.955,1)
+    bg.inputs["Color"].default_value=(.82,.82,.82,1.) if clay else (.75,.816,.955,1)
     warm=profile=="warm"
     bg.inputs["Strength"].default_value=.13 if clay else (.154 if warm else .281)
     key=light("Key · Window",(.93,-.56,1.54) if clay else ((.89,-.62,1.52) if warm else (.77,-.75,1.51)),
@@ -610,7 +612,7 @@ def light_rig(scene, collection, base, height, clay=False, detailed=False, profi
 def backdrop(collection, base, height, clay=False, profile="neutral"):
     """Inward-facing 360 degree cove, transparent from outside. No external image."""
     warm=profile=="warm"
-    ma=pbr("Cyclorama","clay","758692" if clay else ("e6ded1" if warm else "dedddd"),rough=.82,spec=.08)
+    ma=pbr("Cyclorama","clay","838383" if clay else ("e6ded1" if warm else "dedddd"),rough=.82,spec=.08)
     ao_tint(ma,.74 if clay else .8,(.143 if clay else .118)*height)
     tree=ma.node_tree
     new=tree.nodes.new

@@ -31,6 +31,11 @@ def virtual_paths():
         for f in [mac,win]:
             f.parent.mkdir(parents=True)
             f.touch()
+        prog=base/'programs'/'blender'
+        prog.parent.mkdir()
+        prog.touch()
+        search=list(st.blender_candidates('linux',{},home,lambda cmd:str(prog) if cmd=='blender' else None))
+        need(prog in search,'POSIX PATH lookup failed')
         def paths(system,env):
             return list(st.blender_candidates(system,env,home,lambda n:None))
         need(bundle in paths("darwin",{}) and st.executable(bundle,"darwin")==mac,"macOS app lookup")
@@ -53,43 +58,217 @@ def virtual_paths():
             raise AssertionError("Escaping project path")
 
 
+def validate_catalog():
+    """Resolve all allowed assemblies without importing Blender or executing a builder."""
+    from atelier import HAIR, OUTFIT, MOODS, RECIPES, assembly
+    from itertools import product
+    need(len(HAIR)==len(OUTFIT)==len(RECIPES)==8,'Check the pattern table')
+    for cut,coat,mood in RECIPES.values():
+        need(cut in HAIR and coat in OUTFIT and mood in MOODS,'Incomplete recipe')
+    for key,(hexcode,_,_) in st.CLAY.items():
+        need(len(set([hexcode[i:i+2] for i in (0,2,4)]))==1,'Tinted clay role '+key)
+    cache={}
+    known=set(sys.stdlib_module_names)|{'bpy','bmesh','mathutils','numpy','custom'}
+    known.update(q.stem for q in HERE.glob('*.py'))
+    for h,o in product(HAIR,OUTFIT):
+        sources,generated=assembly({'hair':h,'outfit':o},'TestEntry.py')
+        local={Path(n).stem for n in (*sources,*generated)}
+        for name in (*sources,*generated):
+            key=sources[name] if name in sources else generated[name]
+            if key not in cache:
+                tree=ast.parse(sources[name].read_text(encoding='utf-8') if name in sources else generated[name],feature_version=(3,10))
+                parents=set()
+                for node in ast.walk(tree):
+                    if isinstance(node,ast.ImportFrom) and node.module:parents.add(node.module.split('.')[0])
+                    if isinstance(node,ast.Import):parents.update(n.name.split('.')[0] for n in node.names)
+                cache[key]=parents
+            # Imports in the optional branches of these shared utilities are lazy.
+            # Each dependency must exist in precisely the applicable combinations.
+            guarded=set()
+            if Path(name).stem=='character' and o!='knit':guarded.add('weight')
+            if Path(name).stem=='tresses' and h!='pony':guarded.add('wind')
+            if Path(name).stem=='ice' and h!='curls':guarded.add('shield')
+            if Path(name).stem=='dye' and not HAIR[h][2]:guarded.add('groom_paint')
+            if Path(name).stem=='dye' and not OUTFIT[o][2]:guarded.add('cloth_paint')
+            missing=cache[key]-known-local-guarded
+            need(not missing,f'Missing import for {h}/{o}: {name} {sorted(missing)}')
+    print('PATTERNS',len(HAIR)*len(OUTFIT),'assemblies resolved offline. Geometry requires Blender.')
+
 def scan():
     expected={
+        "references/studio.md",
+        "scripts/studio_transfer.py",
+        "assets/studio/combguides.py",
+        "assets/studio/edge_filter.py",
+        "assets/studio/geometry.py",
+        "assets/studio/lighting.js",
+        "assets/studio/lumibake.py",
+        "assets/studio/proxy.py",
+        "assets/studio/run_stage.py",
+        "assets/studio/softfield.py",
+        "assets/studio/surfaces.py",
+        "assets/studio/webcast.py",
         "SKILL.md",
         "agents/openai.yaml",
-        "assets/starter.py",
-        "assets/landmarks.html",
+        "assets/atelier/core/athletic.py",
+        "assets/atelier/core/character.py",
+        "assets/atelier/core/complexion.py",
+        "assets/atelier/core/deck.py",
+        "assets/atelier/core/detail.py",
+        "assets/atelier/core/dye.py",
+        "assets/atelier/core/features.py",
+        "assets/atelier/core/fibres.py",
+        "assets/atelier/core/fit.py",
+        "assets/atelier/core/granular.py",
+        "assets/atelier/core/ice.py",
+        "assets/atelier/core/lookmaterial.py",
+        "assets/atelier/core/monitors.py",
+        "assets/atelier/core/pattern_color.py",
+        "assets/atelier/core/pigment.py",
+        "assets/atelier/core/pile.py",
+        "assets/atelier/core/ribbed.py",
+        "assets/atelier/core/roundjaw.py",
+        "assets/atelier/core/sew.py",
+        "assets/atelier/core/shadecast.py",
+        "assets/atelier/core/studioart.py",
+        "assets/atelier/core/textile.py",
+        "assets/atelier/core/surface_details.py",
+        "assets/atelier/core/tresses.py",
+        "assets/atelier/cuts/bob/bob.py",
+        "assets/atelier/cuts/bob/hues.py",
+        "assets/atelier/cuts/cap/coils.py",
+        "assets/atelier/cuts/cap/hues.py",
+        "assets/atelier/cuts/cap/rufous.py",
+        "assets/atelier/cuts/cap/sandlot.py",
+        "assets/atelier/cuts/curls/coils.py",
+        "assets/atelier/cuts/curls/hues.py",
+        "assets/atelier/cuts/curls/powder.py",
+        "assets/atelier/cuts/curls/shield.py",
+        "assets/atelier/cuts/knots/chignon.py",
+        "assets/atelier/cuts/knots/coils.py",
+        "assets/atelier/cuts/knots/hues.py",
+        "assets/atelier/cuts/pony/hues.py",
+        "assets/atelier/cuts/pony/pony.py",
+        "assets/atelier/cuts/pony/wind.py",
+        "assets/atelier/cuts/shag/coils.py",
+        "assets/atelier/cuts/shag/hues.py",
+        "assets/atelier/cuts/shag/ink.py",
+        "assets/atelier/cuts/shag/spectacles.py",
+        "assets/atelier/cuts/spikes/hues.py",
+        "assets/atelier/cuts/spikes/spikes_pattern.py",
+        "assets/atelier/cuts/waves/hues.py",
+        "assets/atelier/cuts/waves/waves_pattern.py",
+        "assets/atelier/wear/denim/denim_pattern.py",
+        "assets/atelier/wear/field/field_pattern.py",
+        "assets/atelier/wear/fleece/fleece_dye.py",
+        "assets/atelier/wear/fleece/parka.py",
+        "assets/atelier/wear/fleece/winter.py",
+        "assets/atelier/wear/knit/aran.py",
+        "assets/atelier/wear/knit/corduroy.py",
+        "assets/atelier/wear/knit/derby.py",
+        "assets/atelier/wear/knit/gingham.py",
+        "assets/atelier/wear/knit/knit_dye.py",
+        "assets/atelier/wear/knit/mustard.py",
+        "assets/atelier/wear/knit/nap.py",
+        "assets/atelier/wear/knit/schoolbag.py",
+        "assets/atelier/wear/knit/weight.py",
+        "assets/atelier/wear/puffer/downcoat.py",
+        "assets/atelier/wear/puffer/puffer_dye.py",
+        "assets/atelier/wear/puffer/ridge.py",
+        "assets/atelier/wear/rain/mac.py",
+        "assets/atelier/wear/rain/puddle.py",
+        "assets/atelier/wear/rain/rain_dye.py",
+        "assets/atelier/wear/track/balloon.py",
+        "assets/atelier/wear/track/court.py",
+        "assets/atelier/wear/track/track_dye.py",
+        "assets/atelier/wear/track/tracktop.py",
+        "assets/atelier/wear/varsity/court.py",
+        "assets/atelier/wear/varsity/khaki.py",
+        "assets/atelier/wear/varsity/varsity.py",
+        "assets/atelier/wear/varsity/varsity_dye.py",
         "assets/compare-template.html",
+        "assets/forma-looks.js",
+        "assets/landmarks.html",
+        "assets/quality/alpine-clay-contact.webp",
+        "assets/quality/alpine-clay.webp",
+        "assets/quality/alpine-color-portrait.webp",
+        "assets/quality/alpine-color.webp",
+        "assets/quality/frost-clay-mouth.webp",
+        "assets/quality/frost-clay.webp",
+        "assets/quality/frost-color-portrait.webp",
+        "assets/quality/frost-color.webp",
+        "assets/quality/rain-clay.webp",
+        "assets/quality/rain-color-contact.webp",
+        "assets/quality/rain-color-portrait.webp",
+        "assets/quality/rain-color.webp",
+        "assets/quality/skate-clay.webp",
+        "assets/quality/skate-color-boots.webp",
+        "assets/quality/skate-color-portrait.webp",
+        "assets/quality/skate-color.webp",
+        "assets/quality/sport-clay.webp",
+        "assets/quality/sport-color-contact.webp",
+        "assets/quality/sport-color-portrait.webp",
+        "assets/quality/sport-color.webp",
+        "assets/quality/stereo-clay-rear.webp",
+        "assets/quality/stereo-clay.webp",
+        "assets/quality/stereo-color-portrait.webp",
+        "assets/quality/stereo-color.webp",
+        "assets/quality/street-clay-rear.webp",
+        "assets/quality/street-clay.webp",
+        "assets/quality/street-color-portrait.webp",
+        "assets/quality/street-color.webp",
+        "assets/quality/study-clay.webp",
+        "assets/quality/study-color-contact.webp",
+        "assets/quality/study-color-portrait.webp",
+        "assets/quality/study-color.webp",
+        "assets/starter.py",
+        "assets/turntable.html",
         "assets/visibility-template.html",
+        "references/atelier.md",
+        "references/benchmarks.md",
         "references/checklist.md",
-        "references/modeling.md",
-        "references/iteration.md",
         "references/diagnostics.md",
+        "references/iteration.md",
+        "references/modeling.md",
+        "references/portability.md",
         "references/sculpting.md",
-        "scripts/studio_utils.py",
-        "scripts/form_utils.py",
-        "scripts/shape_transfer.py",
-        "scripts/project_io.py",
-        "scripts/render_job.py",
-        "scripts/workflow.py",
-        "scripts/inspect_asset.py",
-        "scripts/check_projection.py",
+        "scripts/astra.py",
+        "scripts/atelier.py",
+        "scripts/atelier_test.py",
         "scripts/check_controls.py",
+        "scripts/check_projection.py",
+        "scripts/clothing.py",
         "scripts/compare_scenes.py",
         "scripts/compare_visibility.py",
-        "scripts/locate_watch.py",
-        "scripts/stage_views.py",
-        "scripts/material_pass.py",
-        "scripts/portable_check.py",
-        "scripts/silhouette.py",
-        "scripts/geometry.py",
         "scripts/facial_system.py",
+        "scripts/form_utils.py",
+        "scripts/forma_output.py",
+        "scripts/forma_swatches.py",
+        "scripts/geometry.py",
         "scripts/hair_system.py",
-        "scripts/clothing.py",
+        "scripts/inspect_asset.py",
+        "scripts/install_forge.py",
+        "scripts/locate_watch.py",
+        "scripts/material_pass.py",
         "scripts/materials.py",
         "scripts/module_check.py",
+        "scripts/portable_check.py",
+        "scripts/project_io.py",
+        "scripts/render_job.py",
+        "scripts/run.ps1",
         "scripts/run.sh",
-        "scripts/run.ps1"
+        "scripts/shape_transfer.py",
+        "scripts/showcase.py",
+        "scripts/silhouette.py",
+        "scripts/stage_views.py",
+        "scripts/studio_utils.py",
+        "scripts/surface_proof.py",
+        "scripts/transfer.py",
+        "scripts/turntable.py",
+        "scripts/workflow.py",
+        "scripts/reference_match.py",
+        "assets/reference-match.html",
+        "references/identity-proof.md",
     }
     files={}
     names=set()
@@ -103,7 +282,14 @@ def scan():
         need(name.casefold() not in names,"Windows file collision")
         names.add(name.casefold())
         files[name]=io.sha(p)
-        need(p.suffix in (".py",".md",".html",".yaml",".ps1",".sh"),"Unexpected asset "+name)
+        if p.suffix==".webp":
+            need(name.startswith("assets/quality/") and p.stat().st_size<524288,"Unknown benchmark "+name)
+            blob=p.read_bytes()
+            need(blob[:4]==b'RIFF' and blob[8:12]==b'WEBP' and len(blob)==int.from_bytes(blob[4:8],'little')+8,
+                 'Invalid WebP calibration '+name)
+            need(not any(x in blob for x in (b'EXIF',b'XMP ')),"Remove private metadata "+name)
+            continue
+        need(p.suffix in (".py",".md",".html",".yaml",".ps1",".sh",".js"),"Unexpected asset "+name)
         text=p.read_text(encoding="utf-8")
         need(not text.startswith("\ufeff") and "\x00" not in text,"Invalid UTF-8 source")
         need(not re.search(r"(?i)(?:\b[A-Z]:[\\/]|\bfile:/{2}|[/](?:Users|home|private|mnt|Volumes|tmp|Applications|var)[/]|\\\\[A-Za-z0-9._-]+\\[A-Za-z0-9])",text),
@@ -125,6 +311,9 @@ def scan():
                 target=(p.parent/link).resolve()
                 need(ROOT in target.parents and target.is_file(),"Missing internal reference in "+name+" -> "+link)
     need(expected==set(files),"Missing or unrecognized files in the portable package: "+str(sorted(set(files)^expected)))
+    plates={k:v for k,v in files.items() if k.startswith("assets/quality/")}
+    need(len(plates)==32 and io.fingerprint(plates)=="0fc89bf4c1b8db3d1955ef03a58e446bec498faf6143615a8d3ffb84d068cae6",
+         "Incomplete or changed calibration images")
     return len(files),io.fingerprint(files)
 
 
@@ -134,7 +323,8 @@ def main():
     need(st.resolution({"u":dict(aspect=(4,5))},"u",2560)==(2048,2560),"Portrait camera")
     virtual_paths()
     n,sha=scan()
-    print("PASS",n,"portable source files", "no project data","Windows / macOS discovery fixtures","bundle hash",sha)
+    validate_catalog()
+    print("PASS",n,"portable files", "no project directories","Windows / macOS / Linux discovery fixtures","bundle hash",sha)
 
 
 if __name__=="__main__":

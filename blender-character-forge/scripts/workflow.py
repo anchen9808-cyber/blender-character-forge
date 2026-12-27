@@ -135,13 +135,13 @@ def start(a):
     shutil.copyfile(pic,ref)
     shutil.copyfile(source,entry)
     need(io.sha(ref)==io.sha(pic),"Reference changed while copying")
-    data=dict(format=2,id=name,height_m=a.height,reference=dict(file=ref.name,sha256=io.sha(ref)),
+    data=dict(format=2,id=name,looks=a.looks,height_m=a.height,reference=dict(file=ref.name,sha256=io.sha(ref)),
               builder=entry.relative_to(root).as_posix(),
               measure=dict(main=None,axis_x=None,top=None,bottom=None,points={},swatches={},views={}),
               brief=dict(pose="",depth="",expression="",hair="",contact="",scale_source="",
                          identity=[],unknown=[],palette={}),design={})
     io.write(path,data)
-    io.write(timeline,dict(id=name,reference=data["reference"]["sha256"],builder=data["builder"],done=[],pending=None))
+    io.write(timeline,dict(id=name,looks=a.looks,reference=data["reference"]["sha256"],builder=data["builder"],done=[],pending=None))
     print("JOB",path,"\nMODEL",entry,flush=True)
     analyze(a,io.resolve_job(path))
 
@@ -203,7 +203,10 @@ section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%
 
 def validate_render(folder,r,*,final=False):
     io.check_evidence(folder,r)
-    required=("clay","color") if final or r.get("iteration",0)>0 else ("clay",)
+    scope=r.get("looks","both")
+    need(scope in ("clay","both"),"Unknown delivery scope")
+    required=io.MODES if scope=="both" and (final or r.get("iteration",0)>0) else ("clay",)
+    need(all(k.split(".")[0] in required for k in r["renders"]),"Unexpected view outside delivery scope")
     need(set(r["scenes"])==set(required),"A look is missing")
     for m in required:
         scene=r["scenes"][m]
@@ -241,7 +244,14 @@ def check_review(record,r,*,accept_ok):
 
 def audit_history(j,*,complete=False):
     rows=io.reviewed(j)
+    transition=j.history.get("paint_from")
+    if transition is not None:
+        need(j.data.get("looks")=="clay" and 3<=transition<=len(rows)
+             and rows[transition-1][2]["decision"]=="accept"
+             and j.history.get("paint_approved")==j.history["done"][transition-1]["signed"],
+             "Missing approved clay at the start of the color stage")
     for i,(where,r,record) in enumerate(rows):
+        need(r.get("looks","both")==io.scope(j,i),"Review belongs to a different delivery scope")
         need(r["iteration"]==i and r["name"]==j.name and r["source"]==j.data["reference"]["sha256"],
              "History mismatch")
         need(r["plan"]==rows[0][1]["plan"] and r["rig"]==rows[0][1]["rig"] and
@@ -250,11 +260,27 @@ def audit_history(j,*,complete=False):
         check_review(record,r,accept_ok=i>=2)
         if i:
             prev=rows[i-1]
-            need(prev[1]["config"]!=r["config"] and prev[2]["decision"]=="revise" and
-                 r["changed"].get(prev[2]["fix_kind"]) is True,"No matching revision in saved geometry or material records")
+            if i==transition:
+                need(r["changed"]["paint"] is True and not r["changed"]["geometry"],"Unverified paint transition")
+            else:
+                need(prev[1]["config"]!=r["config"] and prev[2]["decision"]=="revise" and
+                     r["changed"].get(prev[2]["fix_kind"]) is True,"No matching revision in saved geometry or material records")
+                if prev[2]["fix_kind"]=="material":
+                    need(not r["changed"]["geometry"],"Geometry changed in a material correction")
         if complete:
             validate_render(where,r)
     return rows
+
+
+def paint(a,j):
+    """Open the paint stage without rewriting the signed clay record or its files."""
+    need(not j.history["pending"] and io.scope(j)=="clay","Finish the clay-only review before starting color")
+    rows=audit_history(j,complete=True)
+    need(len(rows)>=3 and rows[-1][2]["decision"]=="accept","Approve the clay model first")
+    need(rows[-1][1]["contract"]==io.session_hash(j),"Restore the approved inputs before starting paint")
+    j.history.update(paint_from=len(rows),paint_approved=j.history["done"][-1]["signed"])
+    io.replace(j.history_file,j.history)
+    print("PAINT",j.name,"Edit materials only. Preview now compares the evaluated geometry to the signed clay model.")
 
 
 def preview(a,j):
@@ -265,7 +291,7 @@ def preview(a,j):
     need(1<=a.threads<=1024,"Invalid thread count")
     need(not j.history["pending"],"Finish reviewing the pending preview before the next build")
     need(320<=a.size<=8192 and a.samples>=4,"Preview size >=320 and samples >=4")
-    if old:
+    if old and j.history.get("paint_from")!=n:
         need(old[-1][2]["decision"]=="revise","Already approved. Use final, or reopen to request a new correction.")
         need(old[-1][1]["config"]!=io.current_config(j),
              "Correct the builder, geometry or palette before the next preview. Camera or sample edits do not count.")
@@ -331,6 +357,7 @@ def reopen(a,j):
     else:
         need(not j.history["pending"],"Review the pending images first")
         rows=audit_history(j)
+        need(j.history.get("paint_from")!=len(rows),"Preview the requested color pass first")
         need(rows and rows[-1][2]["decision"]=="accept","reopen is for an approved model with a new finding")
         loc,r,last=rows[-1]
         # Preserve the prior approval as a separate record. Never rewrite approved files.
@@ -389,6 +416,7 @@ def verify(where):
 def status(j):
     done=audit_history(j)
     pending=j.history.get("pending")
+    print("LOOKS",io.scope(j))
     print("ID",j.name,"\nSOURCE",j.picture,"\nMODEL",j.entry,"\nSTUDY",j.study_file)
     for loc,r,note in done:
         print("R",r["iteration"],loc.name,note["decision"],note["fix_kind"])
@@ -396,19 +424,50 @@ def status(j):
         loc,r=io.evidence(j,pending,files=False)
         print("VIEW",loc/(loc.name+"-gallery.html"),"\nREVIEW",io.critique_file(loc))
     else:
-        print("NEXT","final" if done and done[-1][2]["decision"]=="accept" else "study / preview")
+        print("NEXT","final" if done and done[-1][2]["decision"]=="accept" and j.history.get("paint_from")!=len(done) else "study / preview")
 
 
 def cli(argv):
+    if argv and argv[0]=='studio':
+        from studio_transfer import entry
+        return entry(argv[1:])
+    if argv and argv[0]=='match':
+        from reference_match import entry
+        return entry(argv[1:])
+    if argv and argv[0] in ('bundle','rebuild'):
+        from transfer import entry
+        return entry(argv)
+    if argv and argv[0]=="install":
+        from install_forge import entry
+        return entry(argv[1:])
+    if argv and argv[0]=="show":
+        from showcase import entry
+        return entry(argv[1:])
+    if argv and argv[0]=="astra":
+        from astra import entry
+        return entry(argv[1:])
+    if argv and argv[0] in ('atelier','demo'):
+        from atelier import entry
+        return entry(argv)
     p=argparse.ArgumentParser(description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter)
     ops=p.add_subparsers(dest="op",required=True)
     commands={
+        "studio":"bake an atelier project or rebuilt recipe into an offline Forma stage",
+        "match":"check a measured reference against a signed or pending 3D build",
+        "bundle":"copy approved project code and settings to a recipe, excluding the source image",
+        "rebuild":"check or rebuild a trusted recipe on a second workstation",
+        "install":"check and install an extracted Skill, keeping a backup when upgrading",
+        "show":"publish verified Cycles turns, or use a separate trusted Blender Forma install",
+        "astra":"check the local model catalog or launch a new interactive GPT-6.3 Astra session",
+        "atelier":"fit customizable head, hair and garment modules to a new measured job",
+        "demo":"build, save, reopen and render a reference-free calibration figure",
         "doctor":"check Blender, Cycles and Principled sockets",
         "labels":"import one set of offline annotations into a blank measurement block",
         "init":"copy an image into a new job and start its study",
         "study":"measure landmarks and swatches after annotation",
         "probe":"build twice, check extents and repeatability, without rendering or approving",
         "preview":"build, save, reopen, render and request a review",
+        "paint":"start a first color pass on a signed clay-only model, with geometry locked",
         "review":"record a real visual inspection of all pending images",
         "status":"show project state and pending paths",
         "discard":"keep a damaged or stale unreviewed run outside the approved history",
@@ -427,6 +486,7 @@ def cli(argv):
             c.add_argument("--anchors",type=Path,required=True)
             c.add_argument("--primary",required=True,help="unique primary view label or identifier")
         if op=="init":
+            c.add_argument("--looks",choices=("clay","both"),default="both",help="choose clay-only or staged clay and color")
             c.add_argument("--image",type=Path,required=True)
             c.add_argument("--name",required=True,help="up to 32 letters, numbers, _ or -")
             c.add_argument("--height",type=float,default=1.,help="overall height in metres")
@@ -451,7 +511,7 @@ def cli(argv):
         return start(args)
     if args.op=="verify":
         return verify(args.folder)
-    j=io.resolve_job(args.job.expanduser(),check=args.op in ("probe","preview","review","final"))
+    j=io.resolve_job(args.job.expanduser(),check=args.op in ("probe","preview","review","final","paint"))
     if args.op=="probe":
         if args.threads is None:
             args.threads=9
@@ -460,7 +520,7 @@ def cli(argv):
         return import_labels(j,args)
     if args.op=="status":
         return status(j)
-    actions=dict(study=analyze,preview=preview,review=sign,final=final,discard=reopen,reopen=reopen)
+    actions=dict(paint=paint,study=analyze,preview=preview,review=sign,final=final,discard=reopen,reopen=reopen)
     return actions[args.op](args,j)
 
 

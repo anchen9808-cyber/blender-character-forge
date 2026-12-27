@@ -50,7 +50,7 @@ def fingerprint(obj):
 def tree_hash(directory,pattern="*"):
     result={}
     for p in sorted(directory.rglob(pattern)):
-        if any(s in (".git","__pycache__",".DS_Store") for s in p.relative_to(directory).parts):
+        if any(s in (".git","__pycache__",".DS_Store","Thumbs.db") for s in p.relative_to(directory).parts):
             continue
         if p.is_file() and not p.name.startswith("._"):
             name=p.relative_to(directory).as_posix()
@@ -116,6 +116,9 @@ def resolve_job(file,*,check=False):
     history=read(timeline)
     need(history["id"]==name and history["reference"]==data["reference"]["sha256"]
          and history["builder"]==data["builder"],"Wrong history or changed project identity")
+    need(data.get("looks","both") in ("clay","both") and
+         data.get("looks","both")==history.get("looks","both"),
+         "Project scope changed outside the workflow. To color a reviewed clay job use paint.")
     study=child(root,name+"-study.json")
     if check:
         check_brief(data)
@@ -126,6 +129,15 @@ def resolve_job(file,*,check=False):
         history_file=timeline,history=history,study_file=study,height=float(data["height_m"]))
 
 
+def scope(j, iteration=None):
+    """Keep clay delivery locked until a signed, explicit paint transition."""
+    i=len(j.history['done']) if iteration is None else iteration
+    boundary=j.history.get("paint_from")
+    if boundary is not None and i>=boundary:
+        return "both"
+    return j.data.get("looks","both")
+
+
 def current_config(j):
     """Only design code and parameters count as intended changes. Never samples."""
     return fingerprint(dict(builder=tree_hash(j.entry.parent),params=j.data["design"],height=j.height,
@@ -134,7 +146,7 @@ def current_config(j):
 
 def session_hash(j):
     return fingerprint(dict(config=current_config(j),brief=j.data["brief"],study=sha(j.study_file),
-                            reference=sha(j.picture),sdk=tree_hash(HERE,"*.py")))
+                            reference=sha(j.picture),looks=scope(j),sdk=tree_hash(HERE,"*.py")))
 
 
 def context(j):

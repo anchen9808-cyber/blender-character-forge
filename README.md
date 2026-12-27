@@ -1,76 +1,52 @@
-# Blender Character Forge
+# Blender Character Forge · 2.1.0-rc.1
 
-**给 Codex 一张角色图，让它用 Blender 做出能打开、能旋转、能继续编辑的 3D 白模和彩模。**
+把角色参考图做成可编辑的 Blender 静态模型。先对照原画检查灰白造型，再给同一套几何上色。适合大头、细发束、表情鲜明、服装有层次的风格化角色。
 
-## [⬇ 直接下载 Skill · Windows 和 Mac 通用（约 140 KB）](https://github.com/anchen9808-cyber/blender-character-forge/releases/latest/download/blender-character-forge.zip)
+**[下载建模技能与 Forma 展台 · 12.7 MB](https://github.com/anchen9808-cyber/blender-character-forge/releases/download/v2.1.0-rc.1/blender-character-forge-2.1-RC-with-Forma.zip)**　·　[仅下载建模技能 · 2.8 MB](https://github.com/anchen9808-cyber/blender-character-forge/releases/download/v2.1.0-rc.1/blender-character-forge-2.1-RC.zip)　·　[SHA-256 校验文件](https://github.com/anchen9808-cyber/blender-character-forge/releases/download/v2.1.0-rc.1/SHA256SUMS.txt)
 
-下载无需登录 GitHub。已经用过 Codex 的人可以直接复制下面的安装口令。整个过程不需要自己写代码或打开终端。
+这是预发布版。需要上一版的用户可下载 [1.0.0](https://github.com/anchen9808-cyber/blender-character-forge/releases/tag/v1.0.0)。
 
-> **先准备两个工具**　电脑上需要有 [Codex](https://openai.com/codex/) 和 [Blender](https://www.blender.org/download/lts/4-5/)，推荐 Blender 4.5 LTS。请使用能访问本地文件、运行 Blender 和查看图片的 Codex 环境。这个 ZIP 是给 Codex 使用的技能，**不要在 Blender 的插件设置中安装**。
+## 第一次使用
 
-## 1　安装一次
+1. 准备能查看图片、操作本地文件并运行命令的 Codex，以及完整的 [Blender 桌面版](https://www.blender.org/download/)。优先使用本次验证过的 Blender 5.2.5 LTS。
+2. 解压双技能包。将 `blender-character-forge` 和 `blender-forma` 两个目录并排放在 Codex 能发现的技能目录中，例如 `~/.agents/skills/`。每个目录内应直接看到 `SKILL.md`。如已安装同名版本，先把旧目录备份到技能搜索路径之外。仅下载建模技能也可以完成建模、出图和原画核对。
+3. 新开一个 Codex 会话。建议选 **GPT-6.3 Astra**，推理强度选 **max**。附上角色参考图，再发送下面的请求。
 
-### 已经下载了 ZIP
+> 用 $blender-character-forge 根据这张图做一个可编辑的 Blender 角色。先做中性灰白模，按正面、侧面和背面核对轮廓，细看眼神、嘴角、发梢和衣料。把原画与建模放在一起给我看，等我确认后再做同形彩模，并用 studio 导出可旋转的 Forma 展台。
 
-双击打开压缩包，把里面的 **blender-character-forge** 文件夹解压出来。在 Codex 里打开解压后的文件夹。点击下面文本框右上角的复制按钮，粘贴到 Codex 对话里发送。
+若只给了风格参考，先要求创作独立的新角色全身图，再以新图生成设定页。图像生成能力由当前宿主提供。参考图的背面、遮挡处和绝对尺寸可能需要推断。表情与动作设定页不会自动得到骨骼绑定。
 
-```text
-请检查当前文件夹中的 blender-character-forge 技能，找到包含 SKILL.md 的目录，安装到我的个人 Codex 技能目录。保留其他技能。如果已有同名版本，请先备份到技能目录外。安装后运行 check 和 doctor，确认你能找到 Blender，并用中文告诉我是否可以开始建模。
+## 这一版能做什么
+
+| 任务 | 工作方式 |
+|---|---|
+| 新角色造型 | 量取眼线、瞳心、下巴和服装宽度，选用 8 种发型和 8 套服装中的部件，再按原图雕刻。支持自定义造型。 |
+| 原画核对 | `match` 读取保存的正面相机和测点，制作可叠合原画、初稿、白模和彩模的本地页面。测点误差不能代替目视评审。 |
+| 白模与彩模 | 单独交付白模可用 `init --looks clay`。认可白模后用 `paint` 延续设计，`final` 和 `verify` 检查场景、高清图与记录。 |
+| 头发与衣料 | 从估计深度和头部方向反推发束引导点，分层梳理发束和游丝。衣料可增加交叉织纹，局部检查袖带和领口的贴合。 |
+| 旋转展示 | `studio` 读取已评审的 atelier 彩模或成功复建的副本，用匹配的 Forma 输出实时单人页面。支持白模、淡彩、彩色和局部视角。`show` 提供常规环绕或多角色展示。 |
+| 换机复建 | `bundle` 打包项目 Python、参数和可选顶点对照数据。运行 `rebuild --check` 先核对清单。检查代码可信后才用 `--trust-code` 复建。 |
+
+## 自检
+
+在解压后的 `blender-character-forge` 目录运行。Blender 安装在自定义位置时传入 `--blender` 加程序路径。
+
+```powershell
+& .\scripts\run.ps1 check
+& .\scripts\run.ps1 doctor
+& .\scripts\run.ps1 astra --check --effort max
 ```
 
-### 或者直接让 Codex 从 GitHub 安装
+macOS 或 Linux 可将命令开头的 `& .\scripts\run.ps1` 换成 `bash scripts/run.sh`。从仓库源码安装单个建模技能，可在仓库根目录先执行 `& .\install.ps1 --plan` 或 `bash install.sh --plan` 查看目标目录。安装入口和配套 Forma 的路径分别见[安装与迁移](blender-character-forge/references/portability.md)和[精细展台](blender-character-forge/references/studio.md)。
 
-如果还没下载，可以跳过手动解压，直接把下面整段发给 Codex。两种方式选一种即可。
+`astra --check` 只读取本机模型目录，无法确认账号权限或改变已有对话的模型。需要登录的推理服务由用户的客户端提供。本地建模与出图使用 Blender 随附的 Python、NumPy 和 Cycles。
 
-```text
-请用 $skill-installer 从 https://github.com/anchen9808-cyber/blender-character-forge/tree/main/blender-character-forge 安装这个技能。保留我已有的技能。安装后运行它的 check 和 doctor，确认能调用本机 Blender，并用中文告诉我结果。
-```
+## 已验证的范围
 
-## 2　发一张图，开始建模
+在一台 Windows 主机上，从全新原画和资产图开始做了一个角色，经过九轮检查与定制修正。使用 5.2.5 LTS 与 OptiX，在独立目录复建，白模和彩模的顶点及拓扑摘要与原模型一致。切换到 4.5.18 LTS 和 CPU 复建，面索引摘要有变化，最大顶点位置差约 0.00024 毫米。
 
-在 Codex 新开一个对话，选一个存放建模作品的文件夹。上传角色图片，再复制下面这段。
+- 已断网检查单人 Forma 网页的旋转、局部视角、三种材质和下载。查看实时网格需要 WebGL 2。展示网格经过简化和烘焙，可能含重复面。继续编辑时优先使用原始分件的 `.blend`。
+- 该样例需要针对角色特点重新塑形和调材质。64 个部件组合的解析检查只覆盖装配逻辑。尚未在另一台实体电脑、原生 macOS 或 Linux 上完成同等规模的渲染验证。
+- 发行包包含通用代码与校准样张。具体角色的原画、配方、模型及原项目定制的多人展台均未随包发布。双技能包保留了 [Forma 对应版本](https://github.com/anchen9808-cyber/blender-forma/tree/74cc072ee0e71274686eafa8b8485750f3559948/blender-forma)及其组件许可。
 
-```text
-请用 $blender-character-forge 根据这张图创建一个新的 Blender 角色工程。先看图量取比例，再做白模和彩模。请逐张查看正面、侧面、背面和局部预览，至少实际修改两轮。最后给我能用 Blender 打开的 .blend 文件、高清渲染图和建模源码，并告诉我哪里还和原图有差异。
-```
-
-**怎么选图更容易做好？** 尽量给一张背景干净、头发到鞋子都拍全的图片。如果有同一角色的正面、侧面和背面，请一起提供。只给正面也能开始，背面和被遮挡的结构会由 Codex 推测。
-
-## 3　看结果，继续修改
-
-- **想快速看效果**　打开交付的高清图片或本地预览页。
-- **想转一圈看细节**　用 Blender 打开白模或彩模的 `.blend` 文件。
-- **想改造型**　回到原来的 Codex 对话，直接描述想改的地方。比如可以发下面这句。
-
-```text
-请保留现在的脸型、表情和衣服，只调整后脑的发束，让它更蓬松。保留上一版，使用相同角度重新渲染白模和彩模，给我看修改前后的对比。
-```
-
-## 常见问题
-
-**下载后看到好几个文件夹，该选哪一个？**
-
-找到打开后能直接看到 `SKILL.md`、`scripts` 和 `references` 的文件夹。下载错了也可以回到页面顶部点击“直接下载 Skill”。
-
-**安装完找不到技能？**
-
-先新开一个 Codex 对话。仍然找不到时，重启 Codex，再请它检查安装位置。也可以查看 [Codex 技能说明](https://developers.openai.com/codex/skills/)。
-
-**提示找不到 Blender？**
-
-确认 Blender 能单独打开，把安装位置告诉 Codex，请它重新运行环境检查。允许本地运行后才能生成真正的三维文件。
-
-**能直接做游戏角色动画吗？**
-
-默认交付的是分部件的静态角色。要做动作，还需要骨骼绑定和动画制作。每张参考图都需要独立建模和看图修正，效果与耗时因图和电脑配置而异。
-
-<details>
-<summary>工作流、兼容性和安装包校验</summary>
-
-- [完整流程](blender-character-forge/SKILL.md) · [测量与初模](blender-character-forge/references/modeling.md) · [造型与材质](blender-character-forge/references/sculpting.md)
-- [视觉验收清单](blender-character-forge/references/checklist.md) · [几何诊断](blender-character-forge/references/diagnostics.md) · [迭代协议](blender-character-forge/references/iteration.md)
-- [技能目录](blender-character-forge/) 只包含通用工具、说明与空白模板。请把角色原图、测量、建模代码和渲染记录保存在项目目录。
-- 已在 Windows 上用 Blender 4.0.2、4.2.9、4.5.9、5.2.5 重建同一份角色源码。macOS 已检查程序路径与启动脚本，尚未做实体 Mac 渲染测试。
-- [v1.0.0 安装包](https://github.com/anchen9808-cyber/blender-character-forge/releases/download/v1.0.0/blender-character-forge.zip) 的 SHA-256 为 `a3b34e6d336b831b8bc089d90e7dd66dc1a1ebd76522e2f0c01f198b5a568df2`。
-
-</details>
+[主流程](blender-character-forge/SKILL.md) · [原画与投影核对](blender-character-forge/references/identity-proof.md) · [部件索引](blender-character-forge/references/benchmarks.md) · [评审与交付](blender-character-forge/references/iteration.md) · [开发和复测](tests/README.md)

@@ -173,10 +173,10 @@ def brief_info(data):
 def run_pass(j,folder,args):
     previous=io.reviewed(j)
     locked=previous[0][1] if previous else None
-    looks=io.MODES if previous else ("clay",)
+    looks=io.MODES if previous and io.scope(j)=="both" else ("clay",)
     build=load_build(j.entry)
     output=dict(name=j.name,source=io.sha(j.picture),contract=io.session_hash(j),config=io.current_config(j),
-                iteration=len(previous),scenes={},renders={},blender=bpy.app.version_string,threads=args.build_threads)
+                iteration=len(previous),looks=io.scope(j),scenes={},renders={},blender=bpy.app.version_string,threads=args.build_threads)
     first=None
     for mode in looks:
         ctx=io.context(j)
@@ -246,9 +246,14 @@ def run_pass(j,folder,args):
             del original,fresh
         color_before=info["scenes"].get("color",{})
         material_change=bool(color_before) and color_before["look_hash"]!=output["scenes"]["color"]["look_hash"]
-        output["changed"]=dict(geometry=changed,material=material_change,peak_displacement_m=peak)
-        requested=previous[-1][2]["fix_kind"]
-        need((requested=="geometry" and changed) or (requested=="material" and material_change),
+        added=not color_before and "color" in output["scenes"]
+        output["changed"]=dict(geometry=changed,material=material_change,paint=added,peak_displacement_m=peak)
+        requested="paint" if j.history.get("paint_from")==len(previous) else previous[-1][2]["fix_kind"]
+        if requested in ("material","paint"):
+            need(not changed,"The approved geometry moved during painting. Restore the sculpt, or request a geometry revision.")
+        if requested=="paint":
+            need(added,"Expected the first color pass after clay approval")
+        need((requested=="geometry" and changed) or (requested=="material" and material_change) or (requested=="paint" and added),
              "No measurable requested correction. Change the design or the builder, not image settings.")
     need(output["contract"]==io.session_hash(j),"Builder or study changed during the run")
     io.write(io.report_file(folder),output)
@@ -260,11 +265,11 @@ def publish(j,folder,args):
     need(record["decision"]=="accept" and len(j.history["done"])>=3,"Missing visual approval")
     need(r["contract"]==io.session_hash(j),"The reviewed input changed")
     io.check_evidence(loc,r)
-    summary=dict(name=j.name,reviewed=len(j.history["done"]),source=r["source"],blender=bpy.app.version_string,
+    summary=dict(name=j.name,looks=io.scope(j),reviewed=len(j.history["done"]),source=r["source"],blender=bpy.app.version_string,
               plan=r["plan"],rig=r["rig"],renders={},scenes={},margins=r["margins"])
     import shutil
     first=None
-    for mode in io.MODES:
+    for mode in (io.MODES if io.scope(j)=="both" else ("clay",)):
         original=r["scenes"][mode]
         file=io.child(loc,original["file"])
         dst=folder/file.name
@@ -299,7 +304,7 @@ def probe(j,args):
     for run in range(2):
         ctx=io.context(j)
         cloud={}
-        scene,asset,cameras,rec=st.stage_character(build,ctx,"color",
+        scene,asset,cameras,rec=st.stage_character(build,ctx,"clay" if io.scope(j)=="clay" else "color",
              device=args.device,samples=4,capture=cloud)
         inv=rec["inventory"]
         missing=[k for k in io.DETAILS if k not in cameras]
