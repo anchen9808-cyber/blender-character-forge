@@ -7,6 +7,15 @@
 /docs/*
 !/docs/GUIDE.zh-CN.md
 !/docs/xiaoxue.png
+!/docs/cases/
+/docs/cases/*
+!/docs/cases/xiaoxue/
+/docs/cases/xiaoxue/*
+!/docs/cases/xiaoxue/README.md
+!/docs/cases/xiaoxue/clay-front.jpg
+!/docs/cases/xiaoxue/color-front.jpg
+!/docs/cases/xiaoxue/clay-portrait.jpg
+!/docs/cases/xiaoxue/color-portrait.jpg
 !/blender-character-forge/
 /blender-character-forge/*
 !/blender-character-forge/SKILL.md

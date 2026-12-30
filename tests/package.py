@@ -50,6 +50,8 @@ def main():
     root='blender-character-forge-'+VERSION+'/'
     extra=[REPO/f for f in ['README.md','.gitattributes','.gitignore','install.ps1','install.sh','docs/GUIDE.zh-CN.md',
         'docs/xiaoxue.png','tests/README.md','tests/test_release.py','tests/package.py']]
+    extra.extend(REPO/'docs'/'cases'/'xiaoxue'/f for f in
+        ['README.md','clay-front.jpg','color-front.jpg','clay-portrait.jpg','color-portrait.jpg'])
     need(all(f.is_file() for f in extra),'Missing source file')
     out.mkdir(parents=True)
     components.split(out/'blender-character-forge.zip','all')

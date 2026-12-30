@@ -39,7 +39,7 @@ class Portable(unittest.TestCase):
         check.virtual_paths()
         with redirect_stdout(textio.StringIO()):
             check.validate_catalog()
-        self.assertEqual(n,162)
+        self.assertEqual(n,163)
         self.assertFalse(components.present('examples'))
         self.assertFalse(any(Path(p).suffix.lower() in ('.png','.webp','.jpg','.blend','.glb')
                              for p in components.all_files()))
@@ -47,13 +47,27 @@ class Portable(unittest.TestCase):
         with self.assertRaises(ValueError):
             components.activate('examples')
 
+    def test_independent_case(self):
+        guide=(ROOT/'references'/'cases.md').read_text(encoding='utf8')
+        self.assertIn('references/cases.md',components.catalog('core'))
+        self.assertIn('references/cases.md',(ROOT/'SKILL.md').read_text(encoding='utf8'))
+        self.assertIn('打开小雪案例',(ROOT/'SKILL.md').read_text(encoding='utf8').split('---')[1])
+        page=(ROOT.parent/'docs/cases/xiaoxue/README.md').read_text(encoding='utf8')
+        for item in ['Xiaoxue-Clay.blend','Xiaoxue-Color.blend']:
+            link='https://github.com/anchen9808-cyber/blender-character-forge/releases/download/v2.2.0-rc.3/'+item
+            self.assertIn(link,guide)
+            self.assertIn(link,page)
+        self.assertFalse(any('xiaoxue' in p.casefold() or p.endswith(('.blend','.glb')) for p in components.all_files()))
+        for script in (ROOT/'scripts').glob('*.py'):
+            self.assertNotIn('xiaoxue',script.read_text(encoding='utf8').casefold())
+
     def test_module_distribution(self):
         import zipfile
         self.assertEqual(components.closure(['studio']),['face','atelier','studio'])
         self.assertEqual(components.closure(['face','host']),['face','host'])
         self.assertEqual(components.closure(['core']),[])
         self.assertEqual({p['id']:p['files'] for p in components.status()},
-                         dict(core=54,face=9,atelier=82,examples=0,studio=14,host=3))
+                         dict(core=55,face=9,atelier=82,examples=0,studio=14,host=3))
         output=self.base/'core.zip'
         with redirect_stdout(textio.StringIO()):
             components.split(output,'core')

@@ -1,6 +1,6 @@
 # 从一张角色图到可编辑的 Blender 模型
 
-[**下载 Skill · 645 KB**](https://github.com/anchen9808-cyber/blender-character-forge/releases/download/v2.2.0-rc.3/blender-character-forge-2.2-RC3.zip)　｜　[下载小雪跟练包 · 内含同一份 Skill](https://github.com/anchen9808-cyber/blender-character-forge/releases/download/v2.2.0-rc.3/blender-character-forge-2.2-RC3-Xiaoxue.zip)
+[**下载 RC3 Skill · 含案例入口**](https://github.com/anchen9808-cyber/blender-character-forge/releases/download/v2.2.0-rc.3/blender-character-forge-2.2-RC3-Cases.zip)　｜　[**下载小雪完整包 · 含 Skill、教程和两个模型**](https://github.com/anchen9808-cyber/blender-character-forge/releases/download/v2.2.0-rc.3/Xiaoxue-Complete-RC3.zip)
 
 电脑装好 Blender，打开能读文件、能调用本机 Blender 的 AI，例如 Codex。把 **Skill 压缩包和角色图** 一起发过去，复制这句话就能开始。
 
@@ -22,9 +22,19 @@
 
 把主图、三视图和 Skill 一起发给建模的 AI，使用页首指令。多张图有差异时，说明以哪张为准。
 
-## 用小雪练习
+## 小雪 · 独立案例
 
-解压跟练包，打开 `01-打开教程.html` 可以离线查看白模和成品。把其中的 Skill 压缩包和 `04-小雪角色设定.png` 发给 AI，在页首指令后补一句。
+[白模 .blend · 63.4 MiB](https://github.com/anchen9808-cyber/blender-character-forge/releases/download/v2.2.0-rc.3/Xiaoxue-Clay.blend)　｜　[彩模 .blend · 63.6 MiB](https://github.com/anchen9808-cyber/blender-character-forge/releases/download/v2.2.0-rc.3/Xiaoxue-Color.blend)　｜　[白模和彩模对照](cases/xiaoxue/README.md)
+
+已安装本页 RC3 案例版，直接说 **打开小雪案例**。也可以只打开白模或彩模。完整包解压后，在 `05-小雪工程` 里就能找到两份可编辑的静态工程。
+
+> 打开小雪案例，对比白模和彩模。用同一机位给我看正面和脸部近景，讲讲眉眼和绒衣的做法。
+
+每次换新角色，按自己的图建模。安装和普通「强还原」都不会自动加载小雪。
+
+## 从设定图独立练习
+
+解压完整包，打开 `01-打开教程.html` 可以离线查看白模和成品。把其中的 Skill 压缩包和 `04-小雪角色设定.png` 发给 AI，在页首指令后补一句。
 
 > 以左上三视图里最左边的站姿为准，侧面和背面只补充结构。保留主图的歪头角度、眉眼和嘴角。
 
@@ -32,7 +42,7 @@
 
 [看 20 秒演示](https://github.com/anchen9808-cyber/blender-character-forge/releases/download/v2.2.0-rc.3/Xiaoxue-Forge-Demo.mp4)　｜　[九页图文手册 PDF](https://github.com/anchen9808-cyber/blender-character-forge/releases/download/v2.2.0-rc.3/Xiaoxue-Guide-zh-CN.pdf)　｜　[九张竖版教程图](https://github.com/anchen9808-cyber/blender-character-forge/releases/download/v2.2.0-rc.3/Xiaoxue-Guide-9-images.zip)
 
-小雪是原工程精修案例。跟练包内含设定图、离线互动教程、手册和提示词。展示素材仅使用小雪，下载包不含模型源文件或校准图库。
+[旧版轻量跟练包 · 仅教程和原版 Skill](https://github.com/anchen9808-cyber/blender-character-forge/releases/download/v2.2.0-rc.3/blender-character-forge-2.2-RC3-Xiaoxue.zip)　·　[原版 RC3](https://github.com/anchen9808-cyber/blender-character-forge/releases/download/v2.2.0-rc.3/blender-character-forge-2.2-RC3.zip)　·　[案例版文件校验值](https://github.com/anchen9808-cyber/blender-character-forge/releases/download/v2.2.0-rc.3/Xiaoxue-RC3-SHA256SUMS.txt)
 
 ## 看完白模怎么说
 
@@ -44,7 +54,7 @@
 
 > 白模确认，可以上色。保持脸型、眼神、姿势和机位，交付可编辑的 `.blend` 文件和高清三视图。
 
-需要更多分步指令时，打开跟练包里的 `03-全流程提示词.txt`，挑当前步骤复制即可。可选的 Forma 展台工具另见 [Blender Forma](https://github.com/anchen9808-cyber/blender-forma/tree/74cc072ee0e71274686eafa8b8485750f3559948/blender-forma)。
+需要更多分步指令时，打开完整包里的 `03-全流程提示词.txt`，挑当前步骤复制即可。可选的 Forma 展台工具另见 [Blender Forma](https://github.com/anchen9808-cyber/blender-forma/tree/74cc072ee0e71274686eafa8b8485750f3559948/blender-forma)。
 
 ## 2.2 RC3 更新
 

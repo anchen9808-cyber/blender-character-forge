@@ -3,4 +3,5 @@
 blender-character-forge/** -text
 *.webp binary
 *.png binary
+*.jpg binary
 blender-character-forge/agents/openai.yaml whitespace=cr-at-eol

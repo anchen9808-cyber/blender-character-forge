@@ -1,6 +1,6 @@
 # Blender 角色工坊 · 2.2 RC3
 
-[**下载 Skill · 645 KB**](https://github.com/anchen9808-cyber/blender-character-forge/releases/download/v2.2.0-rc.3/blender-character-forge-2.2-RC3.zip)　｜　[下载小雪跟练包 · 内含同一份 Skill](https://github.com/anchen9808-cyber/blender-character-forge/releases/download/v2.2.0-rc.3/blender-character-forge-2.2-RC3-Xiaoxue.zip)
+[**下载 RC3 Skill · 含案例入口**](https://github.com/anchen9808-cyber/blender-character-forge/releases/download/v2.2.0-rc.3/blender-character-forge-2.2-RC3-Cases.zip)　｜　[**下载小雪完整包 · 含 Skill、教程和两个模型**](https://github.com/anchen9808-cyber/blender-character-forge/releases/download/v2.2.0-rc.3/Xiaoxue-Complete-RC3.zip)
 
 电脑装好 Blender，打开能读文件、能调用本机 Blender 的 AI，例如 Codex。把 **Skill 压缩包和角色图** 一起发过去，复制这句话就能开始。
 
@@ -8,13 +8,23 @@
 
 已经装好这个 Skill，附图说 **强还原** 就行。没有识别到时，发 `$blender-character-forge 强还原`。
 
+## 小雪 · 独立案例
+
+[白模 .blend · 63.4 MiB](https://github.com/anchen9808-cyber/blender-character-forge/releases/download/v2.2.0-rc.3/Xiaoxue-Clay.blend)　｜　[彩模 .blend · 63.6 MiB](https://github.com/anchen9808-cyber/blender-character-forge/releases/download/v2.2.0-rc.3/Xiaoxue-Color.blend)　｜　[白模和彩模对照](docs/cases/xiaoxue/README.md)
+
+已安装本页 RC3 案例版，直接说 **打开小雪案例**。也可以只打开白模或彩模。完整包解压后，在 `05-小雪工程` 里就能找到两份可编辑的静态工程。
+
+> 打开小雪案例，对比白模和彩模。用同一机位给我看正面和脸部近景，讲讲眉眼和绒衣的做法。
+
+每次换新角色，按自己的图建模。安装和普通「强还原」都不会自动加载小雪。
+
 [从画第一张图到交付模型](docs/GUIDE.zh-CN.md)　｜　[查看预发布页](https://github.com/anchen9808-cyber/blender-character-forge/releases/tag/v2.2.0-rc.3)
 
-<a href="docs/GUIDE.zh-CN.md"><img src="docs/xiaoxue.png" width="360" alt="小雪角色建模教程封面"></a>
+<a href="docs/cases/xiaoxue/README.md"><img src="docs/cases/xiaoxue/clay-front.jpg" alt="小雪白模正面" width="320"><img src="docs/cases/xiaoxue/color-front.jpg" alt="小雪彩模正面" width="320"></a>
 
 [看 20 秒演示](https://github.com/anchen9808-cyber/blender-character-forge/releases/download/v2.2.0-rc.3/Xiaoxue-Forge-Demo.mp4)　｜　[九页图文手册 PDF](https://github.com/anchen9808-cyber/blender-character-forge/releases/download/v2.2.0-rc.3/Xiaoxue-Guide-zh-CN.pdf)　｜　[九张竖版教程图](https://github.com/anchen9808-cyber/blender-character-forge/releases/download/v2.2.0-rc.3/Xiaoxue-Guide-9-images.zip)
 
-小雪是原工程精修案例。跟练包内含设定图、离线互动教程、手册和提示词。展示素材仅使用小雪，下载包不含模型源文件或校准图库。
+[旧版轻量跟练包 · 仅教程和原版 Skill](https://github.com/anchen9808-cyber/blender-character-forge/releases/download/v2.2.0-rc.3/blender-character-forge-2.2-RC3-Xiaoxue.zip)　·　[原版 RC3](https://github.com/anchen9808-cyber/blender-character-forge/releases/download/v2.2.0-rc.3/blender-character-forge-2.2-RC3.zip)　·　[案例版文件校验值](https://github.com/anchen9808-cyber/blender-character-forge/releases/download/v2.2.0-rc.3/Xiaoxue-RC3-SHA256SUMS.txt)
 
 ## 看完白模怎么说
 
