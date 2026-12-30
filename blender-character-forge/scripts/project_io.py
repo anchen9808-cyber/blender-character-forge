@@ -11,7 +11,28 @@ write=studio.write_json
 sha=studio.digest
 MODES=("clay","color")
 SHOTS=("front","side","back","rear34")
-DETAILS=("portrait","eyes","rear","contact")
+def detail_views(plan):
+    """Closeups are selected by this character's builder, not the optional pattern bank."""
+    views=tuple(k for k in plan if k not in SHOTS+("hero",))
+    need(any(not (plan[k] or {}).get("full_figure") for k in views),
+         "Declare at least one character-specific close-up. Choose its name and target in build(ctx).")
+    return views
+
+
+def face_mode(data):
+    # A custom mesh with a point named eye_l is not proof of an atelier mask.
+    explicit=data.get('measure',{}).get('face_mode')
+    if explicit is None:
+        return 'auto' if data.get('design',{}).get('forge_builder')=='atelier' else 'off'
+    need(explicit in ('off','manual','auto'),'Use off, manual or auto for measure.face_mode')
+    return explicit
+
+
+def use_face(data):
+    if face_mode(data)=='off':return False
+    from components import activate
+    activate('face')
+    return True
 
 
 def read(path):
@@ -73,15 +94,19 @@ def check_box(box,w,h):
 
 def check_brief(data):
     brief=data["brief"]
-    for k in ("pose","depth","expression","hair","contact","scale_source"):
-        need(real_text(brief[k]),"Describe "+k+" in the job before preview")
+    for k in ("pose","depth","contact","scale_source"):
+        need(real_text(brief.get(k)),"Describe "+k+" in the job before preview")
+    for current,legacy in (("form","expression"),("surface","hair")):
+        need(real_text(brief.get(current)) or real_text(brief.get(legacy)),
+             "Describe the character's "+current+" in the brief")
     for k in ("identity","unknown"):
         a=brief[k]
         need(isinstance(a,list) and len(a)>=(3 if k=="identity" else 1) and
              all(real_text(s) for s in a),"Record distinctive features and inferred depth / occlusion")
     need(len(set(brief["identity"]))>=3,"Specify at least three different identity features")
     palette=brief["palette"]
-    need(isinstance(palette,dict) and len(palette)>=2,"Map material roles to sRGB swatches")
+    samples=1 if brief.get('monochrome') is True else 2
+    need(isinstance(palette,dict) and len(palette)>=samples,"Map material roles to measured sRGB swatches")
     for c in palette.values():
         studio.linear(c)
     need(.001<=data["height_m"]<=10000,"Height must be a positive length in metres")
@@ -92,7 +117,10 @@ def check_brief(data):
          "Mark five distinct visible points in the primary view. Left/right = image sides.")
     need(all(isinstance(v,str) and re.fullmatch(r"#?[a-fA-F0-9]{6}",v) for v in palette.values()),
          "Use sRGB hex strings in the palette.")
-    need(len(m["swatches"])>=2,"Measure at least two patches (body and an accent)")
+    need(len(m["swatches"])>=samples,"Measure the visible palette. A single-colour subject can use brief.monochrome=true.")
+    if use_face(data):
+        need({'eye_l','eye_r'}<=m['points'].keys(),
+             'The face comparison needs two visible eye anchors. For another structure, turn it off and inspect custom close-ups.')
     need(isinstance(data["design"],dict),"design must be an object")
 
 
@@ -119,13 +147,18 @@ def resolve_job(file,*,check=False):
     need(data.get("looks","both") in ("clay","both") and
          data.get("looks","both")==history.get("looks","both"),
          "Project scope changed outside the workflow. To color a reviewed clay job use paint.")
+    mode=data.get("fidelity","standard")
+    need(mode in ("standard","strong") and mode==history.get("fidelity","standard"),
+         "Restore the original fidelity mode. Start a separate job to change modes.")
+    if mode=="strong":
+        need(data.get("looks")=="clay","Strong fidelity must begin with clay.")
     study=child(root,name+"-study.json")
     if check:
         check_brief(data)
         need(study.is_file() and read(study)["contract"]==study_contract(data) and
              sha(study)==history.get("study"),
              "Run study after editing measurement fields")
-    return SimpleNamespace(job=path,folder=root,data=data,name=name,picture=pic,entry=model,
+    return SimpleNamespace(job=path,folder=root,data=data,name=name,picture=pic,entry=model,strong=mode=="strong",
         history_file=timeline,history=history,study_file=study,height=float(data["height_m"]))
 
 
@@ -145,13 +178,20 @@ def current_config(j):
 
 
 def session_hash(j):
+    # Irrelevant example, host and display packs must never invalidate approved models.
+    runtime={'core':tree_hash(HERE,'*.py')}
+    if use_face(j.data):
+        from components import folder
+        runtime['face']=tree_hash(folder('face'),'*.py')
     return fingerprint(dict(config=current_config(j),brief=j.data["brief"],study=sha(j.study_file),
-                            reference=sha(j.picture),looks=scope(j),sdk=tree_hash(HERE,"*.py")))
+                            fidelity=j.data.get("fidelity","standard"),
+                            reference=sha(j.picture),looks=scope(j),sdk=runtime))
 
 
 def context(j):
     """Public builder contract. No machine-specific data is serialized."""
-    return SimpleNamespace(name=j.name,design=j.data["design"],height=j.height,
+    return SimpleNamespace(name=j.name,design=j.data["design"],height=j.height,strong=j.strong,
+                face_detail=j.strong and use_face(j.data),
                 brief=j.data["brief"],palette=j.data["brief"]["palette"],measure=j.data["measure"],
                 study=read(j.study_file),model_dir=j.entry.parent)
 

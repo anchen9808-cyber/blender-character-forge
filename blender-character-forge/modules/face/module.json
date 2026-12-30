@@ -1,0 +1,15 @@
+{
+  "id": "face",
+  "api": "2.2-rc3",
+  "requires": [],
+  "files": [
+    "GUIDE.md",
+    "assets/face-review.html",
+    "assets/face_curves.py",
+    "assets/landmarks.html",
+    "references/face.md",
+    "scripts/face_probe.py",
+    "scripts/face_review.py",
+    "scripts/face_targets.py"
+  ]
+}

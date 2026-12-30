@@ -38,7 +38,7 @@ section{min-width:0;display:flex;flex-direction:column;padding:14px;gap:10px}nav
 <div id="info">还没有选择图片</div>
 <label>本次标记的名称<input id="label" placeholder="例如，正面全身" maxlength="80"></label>
 <label>所属视图<select id="region"><option value="">整张设定图</option></select></label>
-<p id="notice" role="status">先框出正面、侧面或背面，选中一个视图后再点出瞳孔、下颌和鞋底。</p>
+<p id="notice" role="status">先框主视图，再选中它标记轮廓极值、接点和关键转折。取色框名称以 @ 开头。</p>
 <div><h2>标注 <span id="total">0</span></h2><small>点击条目定位。矩形按左上角和宽高记录。点位同时保存原图像素与视图内的相对坐标。</small></div>
 <div id="list"></div>
 <small>坐标原点在左上角，向右为 X 正向，向下为 Y 正向。导出文件只含坐标和图像标识，关闭前请保存。</small>
@@ -50,7 +50,7 @@ const $=id=>document.getElementById(id),stage=$('stage'),img=$('picture'),marks=
 let data={version:1,source:null,boxes:[],points:[]},undo=[],mode='rect',drag=null,space=false,z=1,x=0,y=0,changed=false,focus='',url='';
 const msg=t=>$('notice').textContent=t,fmt=n=>Math.round(n*100)/100,clip=(a,l,r)=>Math.min(r,Math.max(l,a));
 function current(){return data.boxes.find(b=>b.id===$('region').value)}
-function choose(t){mode=t;document.querySelectorAll('[data-tool]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tool===mode));stage.classList.toggle('pan',space||t==='pan');$('label').placeholder=t==='rect'?'例如，侧面全身':'例如，左眼瞳孔中心'}
+function choose(t){mode=t;document.querySelectorAll('[data-tool]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tool===mode));stage.classList.toggle('pan',space||t==='pan');$('label').placeholder=t==='rect'?'例如，侧面或 @主色':'例如，轮廓转折点'}
 function fit(box){if(!data.source)return;const [a,b,w,h]=box?box.xywh:[0,0,data.source.width,data.source.height];z=.92*Math.min(stage.clientWidth/w,stage.clientHeight/h);x=stage.clientWidth/2-(a+w/2)*z;y=stage.clientHeight/2-(b+h/2)*z;paint()}
 function svg(tag,attr,txt){let a=document.createElementNS(ns,tag);for(let [k,v] of Object.entries(attr))a.setAttribute(k,v);if(txt!==undefined)a.textContent=txt;marks.appendChild(a)}
 function rect(q,color,text){let [a,b,w,h]=q;let X=x+a*z,Y=y+b*z;svg('rect',{x:X,y:Y,width:w*z,height:h*z,fill:color,'fill-opacity':.025,stroke:color,'stroke-width':2});if(text)svg('text',{x:X+6,y:Y+18,'font-size':13,fill:'#fff','font-weight':650,stroke:'#181818','stroke-width':3,'paint-order':'stroke'},text)}

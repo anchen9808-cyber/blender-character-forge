@@ -19,10 +19,10 @@ dialog{padding:0;border:0;border-radius:12px;max-width:97vw;max-height:95vh;back
 <figure><div id="source" class="plate"></div><figcaption><span><i class="label">01</i>原画</span><small id="dim"></small></figcaption></figure>
 <figure><div id="model" class="plate"></div><figcaption><span id="caption"></span><small id="counter"></small></figcaption></figure>
 </div>
-<div class="tune" id="tune"><label>叠入原画<input type="range" id="fade" min="0" max="100" value="0" aria-label="右侧原画叠加比例"><output id="pct">0%</output></label><button id="reset">还原</button><label id="markers"><input type="checkbox" id="points">标出测量点</label><small>两图按头顶、鞋底和中轴对齐</small></div>
+<div class="tune" id="tune"><label>叠入原画<input type="range" id="fade" min="0" max="100" value="0" aria-label="右侧原画叠加比例"><output id="pct">0%</output></label><button id="reset">还原</button><label id="markers"><input type="checkbox" id="points">标出测量点</label><small>两图按最高点、最低点和中轴对齐</small></div>
 <div class="split"><section><h2>造型核对</h2><ul id="traits"></ul><p id="unknown"></p><p id="other" class="note"></p></section>
 <section id="measure"><h2>正面投影偏差</h2><table><thead><tr><th>测量点</th><th>原画坐标</th><th id="first">初稿</th><th>当前版本</th></tr></thead><tbody id="rows"></tbody></table><p class="note">单位为原画像素，左右按画面方向。使用正面相机投影物件中心或表面极点，再量到手动标注位置的直线距离。角度、遮挡和选点均会影响结果。缺少对应物件时显示「—」。</p></section></div>
-<footer>请逐项对照眉眼神态、发丝走向、衣服厚度及侧背轮廓。点击右侧图可查看原尺寸渲染。</footer>
+<footer>请逐项对照本图的识别特征、部件相对位置、接触关系及侧背轮廓。点击右侧图可查看原尺寸渲染。</footer>
 </main>
 <dialog id="modal"><div class="row"><strong id="detailTitle"></strong><div class="cluster"><button id="scale">原尺寸</button><button id="close">关闭 ×</button></div></div><img alt="细节" id="large"></dialog>
 <script type="application/json" id="data">@@FIGURE_DATA@@</script>
@@ -33,7 +33,7 @@ $('data').remove()
 const [w,h]=data.size, base=data.frames[0],last=data.frames[data.frames.length-1], first=base!==last, hasColor=!!last.views['color.front']
 let mode=hasColor?'color':'clay',view='front'
 $('title').textContent=data.title+' · 原画核对';document.title=$('title').textContent;$('dim').textContent=w+' × '+h+' px'
-const labels={front:'正面',side:'侧面',back:'背面',rear34:'斜后',portrait:'半身',eyes:'眉眼',crown:'发顶',rear:'后发',mouth:'嘴角',contact:'衣饰',boots:'鞋履'}
+const labels={front:'正面',side:'侧面',back:'背面',rear34:'斜后',front34:'前四分之三',portrait:'近景',eyes:'眼部',crown:'顶部',rear:'背部细节',mouth:'口部',contact:'关键接触',boots:'鞋履',facecrop:'同角度脸部'}
 const make=(t,p,txt)=>{let e=document.createElement(t);p.append(e);e.textContent=txt;return e}
 for(const item of data.identity)make('li',$('traits'),item)
 $('unknown').textContent=data.unknown.join(' ')
@@ -64,7 +64,8 @@ function paint(id,src,rect,frame){
    if(frame){shape(group,'line',{x1:p[0],y1:p[1],x2:target[0],y2:target[1],stroke:'#ff6e28','stroke-width':size*.28});shape(group,'circle',{cx:target[0],cy:target[1],r:size*.28,fill:'#ff6e28'})}
  }
 }
-const mainKeys=['front','side','back','rear34','portrait','eyes','crown','rear','mouth','contact','boots']
+const mainKeys=[...new Set(['front','side','back','rear34', ...Object.keys(last.views).filter(k=>k.startsWith('clay.')).map(k=>k.slice(5))])]
+for(const key of mainKeys)if(!Object.hasOwn(labels,key))Object.defineProperty(labels,key,{value:key})
 function select(parent,options,fn){for(let [key,name] of options){const b=make('button',$(parent),name);b.dataset.key=key;b.onclick=()=>fn(key)}}
 const opts=[['initial','初稿'],['clay','白模'],['color','彩模']].filter(([k])=>k==='initial'?first:!!last.views[k+'.front'])
 select('modes',opts,k=>{mode=k;if(k==='initial'||!last.views[k+'.'+view])view='front';render()})

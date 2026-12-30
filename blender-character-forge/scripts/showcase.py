@@ -24,7 +24,7 @@ def decode(folder,calibration):
             path=io.child(directory,p['blend'])
             need(p.get('sha256')==io.sha(path) and p['readback_delta']<=1.e-6,'Changed or outdated demo. Recreate it with demo.')
             items[mode]=path
-        name=d['hair']+' · '+d['outfit']
+        name=' · '.join(str(d[k]) for k in ('hair','outfit') if k in d) or d.get('name','Calibration')
         report=None
     else:
         from workflow import verify

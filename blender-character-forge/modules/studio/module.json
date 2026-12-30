@@ -1,0 +1,22 @@
+{
+  "id": "studio",
+  "api": "2.2-rc3",
+  "requires": [
+    "atelier"
+  ],
+  "files": [
+    "GUIDE.md",
+    "assets/studio/combguides.py",
+    "assets/studio/edge_filter.py",
+    "assets/studio/geometry.py",
+    "assets/studio/lighting.js",
+    "assets/studio/lumibake.py",
+    "assets/studio/proxy.py",
+    "assets/studio/run_stage.py",
+    "assets/studio/softfield.py",
+    "assets/studio/surfaces.py",
+    "assets/studio/webcast.py",
+    "references/studio.md",
+    "scripts/studio_transfer.py"
+  ]
+}

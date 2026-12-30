@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>原画与面部复核</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f8f8f6;color:#222723;font:15px/1.6 system-ui,"Microsoft YaHei",sans-serif}
+main{max-width:1220px;margin:auto;padding:30px 28px 56px}h1,h2,p,figure{margin:0}
+h1{font-size:clamp(24px,3vw,34px);letter-spacing:.012em;overflow-wrap:anywhere}h2{font-size:21px;margin:24px 0 7px}
+small,p{color:#5a625c}p{margin-bottom:12px}header,.bar,figcaption,.legend{display:flex;gap:10px 20px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+header small{font:600 13px/1.4 system-ui;letter-spacing:.1em;color:#336656}header{border-top:2px solid #244636;padding:13px 0;margin-bottom:6px}
+.bar{justify-content:flex-start;margin:13px 0 16px}
+label,.toggle{display:inline-flex;align-items:center;gap:7px;cursor:pointer}
+select,button{color:#203b2d;font:inherit;border:1px solid #cbd3ce;border-radius:8px;padding:7px 11px;background:white;cursor:pointer}
+button[aria-pressed=true]{background:#1d4637;color:white}
+input{accent-color:#1d5544}input[type=checkbox]{width:17px;height:17px;margin:0}
+#mix{display:flex;align-items:center;gap:8px;padding:12px 0}#mix input{flex:1;min-width:0}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+.kit{position:relative;aspect-ratio:1;overflow:hidden;isolation:isolate;background:#e5e3df;border-radius:12px}
+.kit img,.kit svg{position:absolute;max-width:none;user-select:none;pointer-events:none}.kit svg{width:100%;height:100%;inset:0}
+figcaption{font-size:16px;font-weight:650;margin-bottom:7px}figcaption small{font-weight:400}
+.legend{font-size:13px;margin:13px 0 16px;justify-content:flex-start;color:#47534a}
+.dot,.line{display:inline-block;margin-right:6px;vertical-align:middle}.dot{width:10px;height:10px;border:1px solid #623b0e;border-radius:50%;background:#ffcd61}.line{width:18px;height:3px;background:#00a897}.dot.bad{background:#eb4a5a;border-color:#a32330}
+section{border-top:1px solid #cfd6cf;margin-top:20px;padding-top:2px}
+strong{font-weight:650;color:#183b2c}.stats{display:flex;flex-wrap:wrap;gap:9px 30px;font-size:16px;margin:6px 0 15px}
+.table{overflow:auto;max-height:425px;border-block:1px solid #c9d3cc}
+table{width:100%;border-collapse:collapse;text-align:left;white-space:nowrap;font-variant-numeric:tabular-nums;font-size:14px}
+td,th{padding:8px 12px;border-bottom:1px solid #e2e5e1}th{position:sticky;top:0;background:#e9eeea}
+.warn{color:#a43439;background:#fff1e9}.muted{font-size:13px;color:#626b66;overflow-wrap:anywhere}
+#style img{max-height:66vh;max-width:100%;border-radius:12px}#style{padding-top:2px}
+[hidden]{display:none!important}.block{max-width:76ch}details{margin-top:18px}summary{font-size:16px;cursor:pointer;font-weight:600}
+@media(max-width:680px){main{padding:16px 12px 40px}.grid{gap:7px}.bar{gap:8px;font-size:14px}.kit{border-radius:7px}figcaption{font-size:14px;display:block}figcaption small{display:block;font-size:11px}h2{font-size:18px}.legend{gap:5px 11px}.stats{gap:4px 17px}header{gap:4px}select,button{padding:6px 8px}td,th{padding:6px 8px}}
+</style></head>
+<body><main>
+<header><div><small>CHARACTER FORGE　/　FACE REVIEW</small><h1 id="headline">面部复核</h1></div><div id="round"></div></header>
+<p class="block">先关掉标线，对照双眼开口、视线方向和当前形象最重要的轮廓。再打开标线核对可见边缘。左右按画面方向。</p>
+<div class="bar">
+<select aria-label="模型" id="mode"></select>
+<select aria-label="查看区域" id="area"><option value="all">整张脸</option><option value="eyes">双眼与眉毛</option><option value="l">画面左眼</option><option value="r">画面右眼</option><option value="jaw">鼻唇与下颌</option></select>
+<label><input type="checkbox" id="guides">标线</label>
+<label><input type="checkbox" id="points">只标复查点</label>
+<button type="button" id="overlay" aria-pressed="false">叠看</button></div>
+<div class="grid">
+<figure><figcaption>原画<small>主视图 · 原始方向</small></figcaption><div class="kit" id="ref"></div></figure>
+<figure><figcaption><span id="label"></span><small id="anchor"></small></figcaption><div class="kit" id="model"></div></figure>
+</div>
+<div id="mix" hidden>原画<input type="range" id="alpha" value="52" min="0" max="100" aria-label="模型不透明度"><output id="opacity"></output></div>
+<div class="legend"><span><i class="dot"></i>参考标记</span><span><i class="line"></i>网格投影</span><span><i class="dot bad"></i>建议复查</span><span>眼皮轮廓按眼白开口测量，睫毛和眼线厚度另看。</span></div>
+<section id="style" hidden><h2>同系列参照</h2><p>对照局部造型、明暗与细节密度。参照图不参与本角色的位置测量。</p><img id="other" alt="已认可的系列作品"></section>
+<section><h2>逐项复查</h2><div class="stats" id="stats"></div><p id="shift" class="warn" style="padding:10px 13px;border-radius:8px" hidden></p><p id="needs"></p><p id="covered"></p><p id="gaps" class="muted"></p>
+<div class="bar"><select id="filter" aria-label="筛选区域"><option value="">全部区域</option><option value="eye_l">左眼</option><option value="eye_r">右眼</option><option value="brows">眉形</option><option value="mouth">鼻唇</option><option value="jaw">下颌</option></select>
+<label><input type="checkbox" id="only">仅看建议复查项</label></div>
+<div class="table">
+<table><thead><tr><th>位置</th><th>目标 x, y</th><th>投影 x, y</th><th>横向偏差</th><th>纵向偏差</th><th>偏差 / 提示线</th></tr></thead><tbody id="rows"></tbody></table></div>
+<details><summary>读数与适用范围</summary><p>所有读数按原画像素计。把已保存的模型重新打开，使用正面相机、实际俯角和等比画幅投影。眼皮取眼白网格上下缘，瞳心取裁切后瞳孔的包围盒中心。眉毛与唇线取相应截面的中心。下颌只比较相同横坐标处的纵向边界，正值向下，横向正值向右。</p>
+<p>提示线按眼距和小图分辨率设置，只帮助定位。虹膜开合估计为局部虹膜中央可见高度与直径之比，未扣除眼线或头发的额外遮挡。不同角色、强透视、遮挡及自定义网格需结合原图目视判断。未测位置需要单独查看。此页没有自动相似度分数。</p></details>
+</section></main>
+<script>
+'use strict'
+const doc=__FACE_MEASUREMENTS__
+const $=x=>document.getElementById(x)
+const active=()=> $('mode').value==='initial'?doc.first:doc.face
+const names={clay:'白模',color:'彩模',initial:'初稿白模'}
+const add=(p,s,t,c)=>{const el=document.createElement(s);el.textContent=t;if(c)el.className=c;p.append(el);return el}
+const groups={eye_l:'左眼',eye_r:'右眼',brows:'眉形',mouth:'鼻唇',jaw:'下颌'}
+const show=x=>Number(x).toFixed(2)
+const pair=xy=>xy.map(show).join(', ')
+$('headline').textContent=doc.name+' · 面部复核'
+$('round').textContent='当前版本　R'+doc.round
+for(let key of ['color','clay','initial'])if(doc.images[key]||(key==='initial'&&doc.initial)){
+ const q=add($('mode'),'option',names[key]);q.value=key
+}
+if(doc.style){$('style').hidden=false;$('other').src=doc.style}
+const ref=new Image()
+let blend=false,last
+function bounds(f){
+ const [x,y,w,h]=f.window
+ const a=$('area').value
+ if(a==='all')return f.window
+ const z=f.landmarks.eye_l,r=f.landmarks.eye_r
+ const mid=(z[1]+r[1])/2
+ if(a==='eyes')return [x+.08*w,mid-.28*h,.84*w,.47*h]
+ if(a==='jaw')return [x+.045*w,mid-.02*h,.91*w,.475*h]
+ const ctr=a==='l'?z:r
+ return [ctr[0]-.215*w,ctr[1]-.245*h,.43*w,.4*h]
+}
+function image(el,model,region,reset){
+ if(reset)el.replaceChildren()
+ const [x,y,w,h]=region,[a,b,d,e]=model.bounds
+ const im=document.createElement('img')
+ el.style.aspectRatio=w+'/'+h
+ im.style.cssText='left:'+100*(a-x)/w+'%;top:'+100*(b-y)/h+'%;width:'+100*d/w+'%;height:'+100*e/h+'%'
+ im.src=model.image;im.alt=el.id==='ref'?'原画':'正面模型';el.append(im)
+ return im
+}
+function lines(el,f,rect,mesh){
+ const [x,y,w,h]=rect, u=w/520
+ const ns='http://www.w3.org/2000/svg'
+ const svg=document.createElementNS(ns,'svg')
+ svg.setAttribute('viewBox',rect.join(' '))
+ const draw=(tag,attrs)=>{const o=document.createElementNS(ns,tag);for(let [key,v] of Object.entries(attrs))o.setAttribute(key,v);svg.append(o)}
+ if(mesh&&!$('points').checked)for(const tr of Object.values(f.curves)){
+    if(tr.length>1)draw('polyline',{points:tr.map(p=>p.join(',')).join(' '),fill:'none',stroke:'#00a995','stroke-width':1.65*u})
+ }
+ for(const [key,q] of Object.entries(f.landmarks)){
+    const m=f.rows[key],flag=m?(m.flag||f.occluded?.[key]):f.unmeasured.includes(key)
+    if(!flag&&$('points').checked)continue
+    if(mesh&&flag&&m){
+        draw('line',{x1:q[0],y1:q[1],x2:m.actual[0],y2:m.actual[1],stroke:'#be3143','stroke-width':1.7*u})
+        draw('circle',{cx:m.actual[0],cy:m.actual[1],r:2.6*u,fill:'#fff',stroke:'#b31439','stroke-width':1.3*u})
+    }
+    draw('circle',{cx:q[0],cy:q[1],r:(flag?3.6:2.3)*u,fill:flag?'#ff4b60':'#ffd167',stroke:'#67351d','stroke-width':.75*u})
+ }
+ el.append(svg)
+}
+function change(){last.style.opacity=blend?Number($('alpha').value)/100:1;$('opacity').value=$('alpha').value+'%'}
+function table(){
+ const f=active(),rows=$('rows');rows.replaceChildren()
+ const pick=Object.entries(f.rows).filter(([k,m])=>(!$('only').checked||m.flag||f.occluded?.[k])&&(!$('filter').value||m.region===$('filter').value))
+ for(let [key,m] of pick.sort((a,b)=>b[1].error-a[1].error)){
+   const cover=f.occluded?.[key]
+   const tr=add(rows,'tr','',m.flag||cover?'warn':'')
+   for(let text of [groups[m.region]+' · '+key+(cover?'　可能遮挡 '+cover.hits+'/5':''),pair(m.target),pair(m.actual),m.axis==='y'?'—':show(m.delta[0]),show(m.delta[1]),show(m.error)+' / '+show(m.tolerance)])add(tr,'td',text)
+ }
+ if(!pick.length)add(add(rows,'tr',''),'td','当前筛选下没有测量记录').colSpan=6
+}
+function sharedOffset(f){
+ const a=f.landmarks.eye_l,b=f.landmarks.eye_r
+ if(!a||!b||f.method!=='projected')return ''
+ const dy=['eye_l','eye_r','iris_l','iris_r','nose','corner_l','corner_r','chin'].map(k=>f.rows[k]?.delta?.[1]).filter(Number.isFinite).sort((a,b)=>a-b)
+ if(dy.length<4)return ''
+ const mid=dy.length>>1,m=dy.length%2?dy[mid]:(dy[mid-1]+dy[mid])/2
+ const same=dy.filter(v=>v*m>0).length
+ if(same<.75*dy.length||Math.abs(m)<Math.max(2,.085*Math.hypot(a[0]-b[0],a[1]-b[1])))return ''
+ return '关键位置中有 '+same+' / '+dy.length+' 个一起偏'+(m>0?'低':'高')+'，纵向偏差的中位数为 '+show(Math.abs(m))+' 个原图像素。请先核对最高点、最低点、头部比例和机位。若整头可以调整，用 facefit --align-head 先看建议，再决定是否写入。仅改局部时保留已定比例。'
+}
+function render(){
+ const f=active(),k=$('mode').value,box=bounds(f)
+ const original={image:doc.source,bounds:[0,0,ref.naturalWidth,ref.naturalHeight]}
+ image($('ref'),original,box,true)
+ if(blend)image($('model'),original,box,true)
+ last=image($('model'),k==='initial'?doc.initial:doc.images[k],box,!blend)
+ if($('guides').checked||$('points').checked){lines($('ref'),f,box,false);lines($('model'),f,box,true)}
+ $('mix').hidden=!blend;$('overlay').setAttribute('aria-pressed',String(blend));$('overlay').textContent=blend?'取消叠看':'叠看'
+ $('label').textContent=names[k];$('anchor').textContent=f.method==='visual'?'目视核对':'正面相机 · 等比'
+ const n=$('stats');n.replaceChildren()
+ const visual=f.method==='visual'
+ if(visual){add(n,'strong','仅作目视对照');add(n,'span','未计算自动误差')}
+ else{add(n,'strong',Object.keys(f.rows).length+' 个已测位置');add(n,'span',f.flags.length+' 处位置超差')}
+ $('filter').closest('.bar').hidden=visual
+ document.querySelector('table').hidden=visual
+ document.querySelector('details').hidden=visual
+ $('area').querySelector('[value=eyes]').textContent=visual?'双眼附近':'双眼与眉毛'
+ $('area').querySelector('[value=jaw]').textContent=visual?'下方轮廓':'鼻唇与下颌'
+ const obstructed=Object.entries(f.occluded||{})
+ if(f.occlusion_checked)add(n,'span',obstructed.length+' 处可能被遮挡')
+ if(f.unmeasured.length)add(n,'span',f.unmeasured.length+' 项未测')
+ $('covered').textContent=obstructed.length?'正面视线先碰到其他表面，请看实图核对。'+obstructed.map(([k,c])=>k+' → '+c.surface).join('　'):f.occlusion_checked?'取样点未见明显遮挡。请另看睫毛、透明材质和发丝边缘。':'本轮没有自动遮挡读数，请直接检查原画和渲染。'
+ for(const [s,value] of Object.entries(f.iris_open))add(n,'span',(s==='l'?'左':'右')+'虹膜开合估计 '+Math.round(value*100)+'%')
+ $('needs').textContent=(f.unchanged||[]).length?'上轮要求修正的部位仍没有局部几何变化　'+f.unchanged.map(k=>groups[k]).join('、'):visual?'分别核对两眼在图中的位置、开合与朝向。其他部位按可见结构记录。':'请核对眼睑和虹膜的遮挡、内外眼角、眉眼间距、口部和下颌轮廓。'
+ $('gaps').textContent=f.unmeasured.length?'未测项目需要目视判断　'+f.unmeasured.join(' · '):visual?'自定义模型只保留已标注的参照点。无自动读数时不能推断误差为零。':'目标与投影的差异需与成片一起判断。'
+ const shift=sharedOffset(f)
+ $('shift').textContent=shift;$('shift').hidden=!shift
+ change();table()
+}
+for(let key of ['mode','area','guides','points'])$(key).onchange=render
+for(let key of ['filter','only'])$(key).onchange=table
+$('alpha').oninput=change
+$('overlay').onclick=()=>{blend=!blend;render()}
+ref.onload=render;ref.src=doc.source
+</script></body></html>

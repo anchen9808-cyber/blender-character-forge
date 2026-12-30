@@ -8,9 +8,9 @@ for ($i = 0; $i -lt $CommandLine.Count; $i++) {
     if ($CommandLine[$i] -eq '--blender' -and ($i + 1) -lt $CommandLine.Count) {
         $Choice = $CommandLine[$i + 1]
         $i++
-    } elseif ($CommandLine[$i] -eq '--views' -and ($i + 1) -lt $CommandLine.Count) {
+    } elseif ($CommandLine[$i] -in @('--views','--areas','--with') -and ($i + 1) -lt $CommandLine.Count) {
         # PowerShell turns an unquoted comma list into a nested argument array.
-        $Forward += '--views'
+        $Forward += $CommandLine[$i]
         $Forward += ($CommandLine[$i + 1] -join ',')
         $i++
     } else {

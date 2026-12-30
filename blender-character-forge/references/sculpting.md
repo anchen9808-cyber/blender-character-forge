@@ -7,6 +7,31 @@
 `ctx.name / height / palette / brief / study / measure / design / model_dir` 分别为短名、总高、色板、设计说明、测量结果、原始标注、造型参数、当前模型目录。在一次构建中不写入输入目录。以下片段展示参数传递方式。所有几何值都取自新项目，自定义键也由项目定义。
 
 ```python
+from geometry import Sculpt, Profile
+
+def build(ctx):
+    s = Sculpt(ctx)
+    d = ctx.design
+    for region in d["sections"]:
+        s.layer(region["group"])
+        m = s.material(region["color"], region["finish"])
+        body = Profile(region["rows"], exponent=region.get("exponent", 1.0))
+        body.mesh(s, region["name"], m, around=region["around"], levels=region["levels"])
+    # 按当前设计添加局部连接、饰面和支点。
+    return s.finalize(d["cameras"], notes=ctx.brief["depth"], span=d.get("span"))
+```
+
+- `s.point(key)` 取主视图归一 XZ。`s.layer(label,parent)` 选集合并切换父空间，不传父级回到 ROOT。`s.pivot(name,xyz,angles,parent)` 为可旋转空物体，角度为度，XYZ 欧拉角。头部、可拆饰品、衣摆等按连接关系分组。正面参考点要先转换到父空间，不得叠加两次倾斜。头发和脸随头，躯干保持独立。披挂物按实际连接选择父级和分段。
+- `s.finalize` 统一缩放至指定米高并落地，只调用一次。特写目标在缩放前的根空间，头部局部点可用 `geometry.local_detail(pivot,xyz,span,az,el,lens=None)` 变换。`az=0` 正面，`-90` 鼻朝屏幕右，`180` 背面，`el` 正值俯看。省略焦距用正交。坐标、厘米、角度、弧度切勿混用。四个标准全身视图由摄影棚提供。另定义至少一个语义化近景，如 `joint`。
+- `s.mesh` 接顶点和面，顶点着色函数 `paint(x,y,z)` 返回线性 RGB 或六位 sRGB 字符串。`s.ellipsoid` 使用固定顶点和面序生成经纬环及极点，适合球面和重复制造的小件。`s.loft` 适合简单环形截面。`s.sweep(label,rows,mat,guide=方向,n=环采样数,steps=段间采样,twist=度,grooves=强度)` 沿 `(x,y,z,半宽,半厚)` 生成实心变截面。方向尽量垂直首段切向，检查扭转和回折。`s.strokes(label,paths,mat,width=半径)` 合批细曲线，每条点列为 xyz 或 xyz 加半径倍率。
+- `geometry.Profile(rows,exponent=1,relief=None,warp=None)` 每行 `(z,cx,cy,半宽,前深[,后深])`，半径为正，按高度从低到高。`exponent` 小于一趋方，大于一趋尖。`mesh(s,name,mat,around=...,levels=...,paint=...)` 用同一截面场生成外表。`at(方位弧度,z)` 取得变形后的 xyz，`front(x,z)` 取得**自由 warp 之前**的负 Y 表面。若使用自由变形，贴合细节要改用变形后的参数曲面或射线采样。
+- `geometry.patch(s,name,fn,mat,nu=...,nv=...,wrap=...,flip=...)` 接 `fn(u,v)` 返回 xyz，u、v 在 0 至 1。法向按 du 叉乘 dv。`finish(obj,subdivide=...,thickness=...,offset=...,bevel=...)` 可给开放面片厚度和边缘倒角，避免重复实体化。默认关闭均匀厚度补偿，若给可展曲面启用 `even_offset=True`，务必检查急转与折返处有无尖刺。`Track` 保形插值不均匀测量行。对于鞋、手、机械关节和不是竖直的体块，切换局部轴或直接写参数面。
+
+## 可选构造示例 · 连续曲面上的五官
+
+只在参考图需要这些结构时使用。`facial_system`、`hair_system`、`clothing` 是可直接调用的几何函数库，仅按工程提供的参数作图。它们不载入样例，也不会启动面部复核。
+
+```python
 from geometry import Sculpt, Profile, relief_field
 from materials import painted, tint
 from facial_system import eye
@@ -32,12 +57,6 @@ def build(ctx):
         result["rig"]["profile"] = d.get("lighting","neutral")
     return result
 ```
-
-- `s.point(key)` 取主视图归一 XZ。`s.layer(label,parent)` 选集合并切换父空间，不传父级回到 ROOT。`s.pivot(name,xyz,angles,parent)` 为可旋转空物体，角度为度，XYZ 欧拉角。头部、可拆饰品、衣摆等按连接关系分组。正面参考点要先转换到父空间，不得叠加两次倾斜。头发和脸随头，躯干保持独立。披挂物按实际连接选择父级和分段。
-- `s.finalize` 统一缩放至指定米高并落地，只调用一次。特写目标在缩放前的根空间，头部局部点可用 `geometry.local_detail(pivot,xyz,span,az,el,lens=None)` 变换。`az=0` 正面，`-90` 鼻朝屏幕右，`180` 背面，`el` 正值俯看。省略焦距用正交。坐标、厘米、角度、弧度切勿混用。四个标准全身视图由摄影棚提供。可新增语义化近景，如 `fabric`。
-- `s.mesh` 接顶点和面，顶点着色函数 `paint(x,y,z)` 返回线性 RGB 或六位 sRGB 字符串。`s.ellipsoid` 使用固定顶点和面序生成经纬环及极点，适合球面和重复制造的小件。`s.loft` 适合简单环形截面。`s.sweep(label,rows,mat,guide=方向,n=环采样数,steps=段间采样,twist=度,grooves=强度)` 沿 `(x,y,z,半宽,半厚)` 生成实心变截面。方向尽量垂直首段切向，检查扭转和回折。`s.strokes(label,paths,mat,width=半径)` 合批细曲线，每条点列为 xyz 或 xyz 加半径倍率。
-- `geometry.Profile(rows,exponent=1,relief=None,warp=None)` 每行 `(z,cx,cy,半宽,前深[,后深])`，半径为正，按高度从低到高。`exponent` 小于一趋方，大于一趋尖。`mesh(s,name,mat,around=...,levels=...,paint=...)` 用同一截面场生成外表。`at(方位弧度,z)` 取得变形后的 xyz，`front(x,z)` 取得**自由 warp 之前**的负 Y 表面。若使用自由变形，贴合细节要改用变形后的参数曲面或射线采样。
-- `geometry.patch(s,name,fn,mat,nu=...,nv=...,wrap=...,flip=...)` 接 `fn(u,v)` 返回 xyz，u、v 在 0 至 1。法向按 du 叉乘 dv。`finish(obj,subdivide=...,thickness=...,offset=...,bevel=...)` 可给开放面片厚度和边缘倒角，避免重复实体化。默认关闭均匀厚度补偿，若给可展曲面启用 `even_offset=True`，务必检查急转与折返处有无尖刺。`Track` 保形插值不均匀测量行。对于鞋、手、机械关节和不是竖直的体块，切换局部轴或直接写参数面。
 
 ## 面雕与表情
 

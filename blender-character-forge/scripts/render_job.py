@@ -99,13 +99,17 @@ def study(j,out):
                 stats=sample_colors(buf[b:b+d,a:a+c])
                 need(stats["opaque"],"Patch contains only transparency: "+key)
                 data[outkey][key]=dict(box=reg,**stats)
+        facial=io.use_face(j.data)
+        if facial:
+            from face_targets import inspect_marks
+            inspect_marks(m)
         p=data["points"]
-        if "eye_l" in p and "eye_r" in p:
+        if facial and "eye_l" in p and "eye_r" in p:
             l,r=p["eye_l"]["px"],p["eye_r"]["px"]
             need(l[0]<r[0],"Left and right are image sides")
             data["projected_eye_axis_deg"]=round(math.degrees(math.atan2(r[1]-l[1],r[0]-l[0])),4)
             data["projected_eye_spacing"]=round(math.dist(l,r)/(base-top),6)
-        if "chin" in p:
+        if facial and "chin" in p:
             data["top_to_chin_fraction"]=(p["chin"]["px"][1]-top)/(base-top)
         io.replace(out,data)
         print("STUDY",w,h,rect,[x["srgb"] for x in data["field"]["swatches"]],flush=True)
@@ -177,6 +181,7 @@ def run_pass(j,folder,args):
     build=load_build(j.entry)
     output=dict(name=j.name,source=io.sha(j.picture),contract=io.session_hash(j),config=io.current_config(j),
                 iteration=len(previous),looks=io.scope(j),scenes={},renders={},blender=bpy.app.version_string,threads=args.build_threads)
+    if j.strong:output["fidelity"]="strong"
     first=None
     for mode in looks:
         ctx=io.context(j)
@@ -189,7 +194,8 @@ def run_pass(j,folder,args):
             locked=output
         else:
             output["clay_color_vertex_error_m"]=st.verify_shape(*[first[0],rec["inventory"],first[1],before])
-        missing=[v for v in io.DETAILS if v not in cams]
+        details=io.detail_views(rec['plan'])
+        missing=[v for v in details if v not in cams]
         need(not missing,"Declare these detail cameras in build(ctx): "+str(missing))
         need(min(min(v) for v in rec["margins"].values())>0,
              "A full figure is clipped. Correct the shape or start a new series with a wider locked span.")
@@ -208,8 +214,18 @@ def run_pass(j,folder,args):
                     backend=backend,transform=scene.view_settings.view_transform,exposure=scene.view_settings.exposure)
         output["scenes"][mode]=record
         # Image content, not a generic score, is reviewed by the agent after each run.
-        keys=list(io.SHOTS+io.DETAILS)+[k for k in cams if k not in io.SHOTS+io.DETAILS and k!="hero"]
-        frames=st.render_views(scene,cams,rec["plan"],folder,stem,keys,size=args.size,samples=args.samples)
+        keys=list(io.SHOTS+details)
+        if io.use_face(j.data):
+            import face_probe
+            if mode=='clay':
+                check=face_probe.analyze(j,scene,asset,cams['front'],rec['plan']['front'])
+                need(check,'Missing face evidence. Check the project-specific camera and anchors.')
+                from face_review import unanswered
+                check['unchanged']=unanswered(check,previous)
+                output['face']=check
+            frames=face_probe.render_preview(scene,cams,rec["plan"],folder,stem,keys,args.size,args.samples,output.get('face'))
+        else:
+            frames=st.render_views(scene,cams,rec['plan'],folder,stem,keys,size=args.size,samples=args.samples)
         for k,frame in frames.items():
             output["renders"][mode+"."+k]=frame
         print("PASS",mode,record["inventory"]["triangles"],"triangles",backend,"reopened",delta,flush=True)
@@ -267,6 +283,7 @@ def publish(j,folder,args):
     io.check_evidence(loc,r)
     summary=dict(name=j.name,looks=io.scope(j),reviewed=len(j.history["done"]),source=r["source"],blender=bpy.app.version_string,
               plan=r["plan"],rig=r["rig"],renders={},scenes={},margins=r["margins"])
+    if j.strong:summary["fidelity"]="strong"
     import shutil
     first=None
     for mode in (io.MODES if io.scope(j)=="both" else ("clay",)):
@@ -286,7 +303,7 @@ def publish(j,folder,args):
             summary["clay_color_vertex_error_m"]=st.verify_shape(first[0],inv,first[1],coords)
         backend=st.cycles(scene,device=args.device,samples=args.samples)
         need(scene.view_settings.view_transform==original["transform"],"Use the same Blender color pipeline as the approved scene")
-        keys=list(io.SHOTS+io.DETAILS)+["hero"]+[k for k in cams if k not in io.SHOTS+io.DETAILS and k!="hero"]
+        keys=list(io.SHOTS)+['hero']+list(io.detail_views(r['plan']))
         frames=st.render_views(scene,cams,r["plan"],folder,j.name+"-"+mode,keys,size=args.size,samples=args.samples)
         summary["scenes"][mode]={**original,"backend":backend}
         for key,row in frames.items():
@@ -307,7 +324,7 @@ def probe(j,args):
         scene,asset,cameras,rec=st.stage_character(build,ctx,"clay" if io.scope(j)=="clay" else "color",
              device=args.device,samples=4,capture=cloud)
         inv=rec["inventory"]
-        missing=[k for k in io.DETAILS if k not in cameras]
+        missing=[k for k in io.detail_views(rec['plan']) if k not in cameras]
         need(not missing,"Missing close-ups "+str(missing))
         need(min(min(v) for v in rec["margins"].values())>0,"Full view outside frame")
         signature=appearance(asset)

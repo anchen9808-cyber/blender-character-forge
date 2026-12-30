@@ -587,18 +587,20 @@ def light_rig(scene, collection, base, height, clay=False, detailed=False, profi
             def focus(view):
                 target=(plan or {}).get(view,{}).get("target")
                 return ((Vector(target)-anchor)/height if target is not None else Vector((0,0,.5)))
-            crown=focus("rear")
-            eyes=focus("eyes")
-            strip=light("Hair · Ribbon",crown+Vector((-.31,-.33,.5)),crown,2.08 if warm else 6.531,
-                        (.48,.25) if warm else (.55,.161),(.844,.914,1.))
-            if hasattr(strip.data,"diffuse_factor"):
-                strip.data.diffuse_factor=.365
-            if hasattr(strip.data,"specular_factor"):
-                strip.data.specular_factor=1.625
-            eye=light("Eyes · Catch",eyes+Vector((.30,-.72,.34)),eyes,.74,(.16,.14),(1,.943,.94))
-            eye.visible_diffuse=False
-            eye.visible_transmission=False
-            if not warm:
+            if 'rear' in (plan or {}):
+                crown=focus("rear")
+                strip=light("Rear · Ribbon",crown+Vector((-.31,-.33,.5)),crown,2.08 if warm else 6.531,
+                            (.48,.25) if warm else (.55,.161),(.844,.914,1.))
+                if hasattr(strip.data,"diffuse_factor"):
+                    strip.data.diffuse_factor=.365
+                if hasattr(strip.data,"specular_factor"):
+                    strip.data.specular_factor=1.625
+            if 'eyes' in (plan or {}):
+                eyes=focus("eyes")
+                eye=light("Eyes · Catch",eyes+Vector((.30,-.72,.34)),eyes,.74,(.16,.14),(1,.943,.94))
+                eye.visible_diffuse=False
+                eye.visible_transmission=False
+            if not warm and 'fabric' in (plan or {}):
                 target=focus("fabric")
                 fold=light("Fabric · Fold",target+Vector((.48,-.36,.51)),target,4.93,(.35,.06),(1,.914,.863))
                 fold.visible_diffuse=False
@@ -800,7 +802,7 @@ def plan_views(rig, details=None, angle=0.):
     plan["hero"]=dict(az=angle+1.4,el=3.6,target=[cx,cy,cz+.5*h],span=span*1.045,aspect=[4,5],lens=166)
     for key,d in (details or {}).items():
         portable_id(key)
-        need(key not in plan,"Detail camera conflicts with a standard view")
+        need(key.casefold() not in {x.casefold() for x in plan} | {'facecrop'},"Duplicate or reserved view name")
         xy=d.get("aspect",[1,1])
         need(len(xy)==2 and min(xy)>0 and d["span"]>0 and len(d["target"])==3,"Invalid detail view")
         plan[key]=dict(az=d.get("az",0.)+angle,el=d.get("el",0.),target=list(d["target"]),
@@ -825,7 +827,7 @@ def camera(collection, key, spec):
     else:
         data.type="ORTHO"
         data.ortho_scale=span*(w/h)
-        distance=span*5
+        distance=max(span*5,spec.get("stand_off",0.))
     data.clip_start=max(1.e-6,span*.00065)
     data.clip_end=max(100.,100.*span,3.*distance)
     o=link_object(collection,name,data)
@@ -856,7 +858,7 @@ def camera_margin(asset,cams,plan):
     bpy.context.view_layer.update()
     dg=bpy.context.evaluated_depsgraph_get()
     mats={}
-    for key in ("front","side","back","rear34","hero"):
+    for key in ("front","side","back","rear34","hero",*(k for k,v in plan.items() if v.get("full_figure"))):
         c=cams[key].evaluated_get(dg)
         w,h=plan[key]["aspect"]
         mats[key]=np.array(c.calc_matrix_camera(dg,x=int(w*128),y=int(h*128),
@@ -1087,6 +1089,13 @@ def stage_character(build, ctx, look, *, locked=None, device="auto", samples=16,
     else:
         rig=result.get("rig") or framing(info)
         plan=plan_views(rig,result.get("details"),result.get("angle",0.))
+        if getattr(ctx,"strong",False):
+            # Extra diagnostic cameras never change the character or the principal projection.
+            if getattr(ctx,"face_detail",False):
+                import face_probe
+                face_probe.strong_views(ctx,plan)
+            if "front34" not in {key.casefold() for key in plan}:
+                plan["front34"]=dict(plan["front"],az=plan["front"]["az"]+45.,full_figure=True)
     annotate_asset(asset,root,info,ctx.name,result.get("notes",""))
     if look!="color":
         clay_override(asset,height,uniform=look=="uniform")

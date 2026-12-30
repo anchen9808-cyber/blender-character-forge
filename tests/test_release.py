@@ -16,6 +16,10 @@ ROOT=Path(__file__).resolve().parents[1]/'blender-character-forge'
 sys.path.insert(0,str(ROOT/'scripts'))
 import project_io as io
 import workflow
+import components
+import session_check
+for part in ('studio','host'):
+    components.activate(part)
 import astra
 import atelier
 import install_forge as setup
@@ -35,8 +39,45 @@ class Portable(unittest.TestCase):
         check.virtual_paths()
         with redirect_stdout(textio.StringIO()):
             check.validate_catalog()
-        for recipe in atelier.RECIPES:
-            self.assertEqual(len(list((ROOT/'assets'/'quality').glob(recipe+'-*.webp'))),4)
+        self.assertEqual(n,162)
+        self.assertFalse(components.present('examples'))
+        self.assertFalse(any(Path(p).suffix.lower() in ('.png','.webp','.jpg','.blend','.glb')
+                             for p in components.all_files()))
+        self.assertEqual(atelier.recipe_data(None),(None,()))
+        with self.assertRaises(ValueError):
+            components.activate('examples')
+
+    def test_module_distribution(self):
+        import zipfile
+        self.assertEqual(components.closure(['studio']),['face','atelier','studio'])
+        self.assertEqual(components.closure(['face','host']),['face','host'])
+        self.assertEqual(components.closure(['core']),[])
+        self.assertEqual({p['id']:p['files'] for p in components.status()},
+                         dict(core=54,face=9,atelier=82,examples=0,studio=14,host=3))
+        output=self.base/'core.zip'
+        with redirect_stdout(textio.StringIO()):
+            components.split(output,'core')
+        with zipfile.ZipFile(output) as package:
+            self.assertEqual(set(package.namelist()),{ROOT.name+'/'+f for f in components.catalog('core')})
+            self.assertIsNone(package.testzip())
+            self.assertIn('强还原',package.read(ROOT.name+'/SKILL.md').decode().split('---')[1])
+            package.extractall(self.base)
+        child=self.base/ROOT.name/'scripts'
+        for args in (['portable_check.py'],['workflow.py','init','--help']):
+            result=subprocess.run([sys.executable,'-I','-B','-X','utf8',str(child/args[0]),*args[1:]],
+                                  capture_output=True,timeout=45)
+            self.assertEqual(result.returncode,0,result.stderr.decode(errors='replace'))
+            if args[0]=='workflow.py':self.assertIn(b'--strong',result.stdout)
+
+    def test_session_advisory(self):
+        for model in ['gpt-6.3','gpt-6.3-astra','other',None]:
+            for effort in ('ultra','max','persistent','xhigh',None):
+                result=session_check.assess(model,effort)
+                state=('mismatch' if model=='other' or effort not in (None,'ultra')
+                       else 'unknown' if None in (model,effort) else 'match')
+                self.assertEqual(result['status'],state)
+                self.assertEqual(bool(result['message']),state!='match')
+                if state!='match':self.assertIn('ultra',result['message'])
 
     def test_paths_and_archive(self):
         dst=self.base/'包含 空格'
@@ -166,7 +207,7 @@ class StudioRegression(unittest.TestCase):
             import numpy as np
         except ImportError:
             self.skipTest('Run in Blender Python to test the guide transform')
-        core=ROOT/'assets'/'atelier'/'core'
+        core=components.folder('atelier')/'assets'/'atelier'/'core'
         with patch.object(sys,'path',[str(core),*sys.path]):
             from surface_details import guide_from_front
         matrix=np.array([[.002,0,.001,.12],[0,.003,0,-.08],[-.001,0,.002,.41],[0,0,0,1.]])
@@ -204,8 +245,8 @@ class StudioRegression(unittest.TestCase):
             p=Path(tmp)/'preview.png'
             p.write_bytes(b'<html>Wrong reference type</html>')
             with self.assertRaises(ValueError):ref.picture(p)
-        p=next((ROOT/'assets'/'quality').glob('*.webp'))
-        self.assertTrue(ref.picture(p).startswith('data:image/webp;base64,'))
+        p=ROOT.parent/'docs'/'xiaoxue.png'
+        self.assertTrue(ref.picture(p).startswith('data:image/png;base64,'))
 
 if __name__=='__main__':
     unittest.main(verbosity=2)

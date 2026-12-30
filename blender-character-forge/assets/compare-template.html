@@ -25,10 +25,10 @@ footer{padding-top:17px;border-top:1px solid #dadad3;font-size:13px;margin-top:2
 @media(max-width:705px){#bar{gap:10px}.measure{max-width:none;order:-1;width:100%;flex:unset}button,a{padding:8px 12px}#views{gap:25px}figure{flex-basis:100%;max-width:min(390px,44vh)}header>nav{font-size:12px}nav{gap:4px}}
 </style></head><body>
 <header><div><small>ORTHOGRAPHIC / VIEW MATCH</small><h1>三维模型与原画对齐</h1></div><nav><a id="refLink" href="#">原始设定图 ↗</a><a id="metadata" href="#">相机参数 ↗</a></nav></header>
-<p>来回拖动滑杆，比较额发、肩线、下颌、服饰与脚底。蓝线是预设中轴，橙线标出参考高度。</p>
+<p>来回拖动滑杆，比较轮廓极值、部件边界、关键弧线与支点。蓝线是预设中轴，橙线标出参考高度。</p>
 <div id="bar"><nav aria-label="显示方式"><button data-value="0">原图</button><button data-value="50">叠加</button><button data-value="100">模型</button></nav><div class="measure"><label for="fade">模型占比</label><input id="fade" type="range" min="0" max="100" value="50"><output id="value" for="fade">50%</output></div><button id="guide" aria-pressed="true">参考线</button></div>
 <section id="views"></section>
-<footer><p>每个框独立换算像素与场景单位，只用同一站姿的正交相机。留白用来检查超出参考框的发梢和鞋子。原图可能含有透视或姿态变化，线条错开需结合部位判断。拖动各层不会修改 Blender 文件。</p></footer>
+<footer><p>每个框独立换算像素与场景单位，只用同一姿态的正交相机。留白用来检查超出参考框的部分。原图可能含有透视或姿态变化，线条错开需结合部位判断。拖动各层不会修改 Blender 文件。</p></footer>
 <script>
 const data=@@DATA@@;
 document.getElementById('metadata').href=encodeURIComponent(data.metadata);

@@ -11,9 +11,10 @@ REPO=HERE.parent
 SKILL=REPO/'blender-character-forge'
 sys.path.insert(0,str(SKILL/'scripts'))
 import portable_check as check
+import components
 from studio_utils import need
 
-VERSION='2.1.0-rc.1'
+VERSION='2.2.0-rc.3'
 
 def package(path,pairs):
     need(not path.exists(),'Do not replace an existing archive')
@@ -47,11 +48,11 @@ def main():
              and p.name not in ('.DS_Store','Thumbs.db')]
     need(len(sources)==count,'Wrong inventory')
     root='blender-character-forge-'+VERSION+'/'
-    extra=[REPO/f for f in ['README.md','.gitattributes','.gitignore','install.ps1','install.sh',
-        'tests/README.md','tests/test_release.py','tests/package.py','tests/render_details.py','tests/render_matrix.py']]
+    extra=[REPO/f for f in ['README.md','.gitattributes','.gitignore','install.ps1','install.sh','docs/GUIDE.zh-CN.md',
+        'docs/xiaoxue.png','tests/README.md','tests/test_release.py','tests/package.py']]
     need(all(f.is_file() for f in extra),'Missing source file')
     out.mkdir(parents=True)
-    package(out/'blender-character-forge.zip',[(f,f.relative_to(REPO).as_posix()) for f in sources])
+    components.split(out/'blender-character-forge.zip','all')
     package(out/('blender-character-forge-v'+VERSION+'-source.zip'),
         [(f,root+f.relative_to(REPO).as_posix()) for f in sources+extra])
 

@@ -1,4 +1,6 @@
 interface:
   display_name: "Blender 角色工坊"
-  short_description: "从角色设定图制作可编辑白模与同形彩模，复核细发、衣料和多角度造型"
-  default_prompt: "用 $blender-character-forge 按本次参考图在 Blender 建模，先查灰白造型和表情，依照我的交付范围精修头发、服装与材质，逐张复核并交付可编辑场景。"
+  short_description: "按图制作可编辑的 Blender 角色，附图说「强还原」即可先验收白模"
+  default_prompt: "用 $blender-character-forge 根据本次参考图建立可编辑的 Blender 角色，核对主姿、比例和细节，交付多角度预览。"
+policy:
+  allow_implicit_invocation: true

@@ -10,7 +10,16 @@ import tempfile
 from pathlib import Path
 import project_io as io
 import studio_utils as st
-from atelier import bake
+def bake(folder,a):
+    """Replay a trusted flat project using only its local builder and the core SDK."""
+    import os
+    app=st.find_blender(a.blender)
+    cmd=[str(app),'-b','--factory-startup','--disable-autoexec','-t',str(a.threads),
+         '--python-exit-code','1','-P',str(io.HERE/'replay_job.py'),'--',str(folder),
+         a.device,a.looks,str(a.size),str(a.samples),a.views]
+    r=subprocess.run(cmd,env=dict(os.environ,PYTHONUTF8='1',PYTHONDONTWRITEBYTECODE='1'))
+    need(not r.returncode,'Could not rebuild the trusted model. The diagnostic files remain in the new folder.')
+    print('REPLAY' if (folder/'recipe.json').is_file() else 'DEMO',folder/'proof.json')
 
 need=st.need
 FORMAT='character-forge-recipe-1'
@@ -63,8 +72,6 @@ def export(a):
     need(io.current_config(j)==report['config'] and io.tree_hash(source)==io.tree_hash(j.entry.parent)
          and all(io.sha(io.child(snap,f.name))==io.sha(f) for f in (j.job,j.study_file)),
          'Restore the exact reviewed project before exporting')
-    need(all(k in j.data['design'] for k in ('seed','hair','outfit','mood','face','cameras')),
-         'Use this export for atelier jobs. Transfer a free-form project in its original directory.')
     target=fresh(a.out,j.folder)
     metadata={k:j.data[k] for k in ('id','height_m','design','measure','brief')}
     study=io.read(j.study_file)
@@ -108,6 +115,10 @@ def rebuild(a):
     dest=fresh(a.out,root)
     a.threads=int(m['threads'] or 6)
     a.looks=m['looks']
+    if not a.views:
+        plan=ctx['lock']['plan']
+        detail='portrait' if 'portrait' in plan else io.detail_views(plan)[0]
+        a.views=','.join(('front',detail,'back'))
     need(128<=a.size<=8192 and 1<=a.samples<=2048 and 1<=a.threads<=1024,'Invalid render settings')
     st.find_blender(a.blender)
     shutil.copytree(root,dest)
@@ -154,6 +165,6 @@ def entry(argv):
         p.add_argument('--device',default='auto')
         p.add_argument('--size',type=int,default=896)
         p.add_argument('--samples',type=int,default=16)
-        p.add_argument('--views',default='front,portrait,back')
+        p.add_argument('--views',help='comma-separated saved camera names, or none')
     a=p.parse_args(argv[1:])
     return export(a) if op=='bundle' else rebuild(a)

@@ -1,0 +1,9 @@
+{
+  "id": "host",
+  "api": "2.2-rc3",
+  "requires": [],
+  "files": [
+    "GUIDE.md",
+    "scripts/astra.py"
+  ]
+}

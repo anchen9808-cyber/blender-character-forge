@@ -23,6 +23,7 @@ HERE=Path(__file__).resolve().parent
 sys.path.insert(0,str(HERE))
 import studio_utils as st
 import project_io as io
+import components
 need=io.need
 STARTER=io.SKILL/"assets"/"starter.py"
 NOTES=("reference","keep","finding","change","recheck","residual")
@@ -75,7 +76,7 @@ def import_labels(j,a):
     w,h=before["size"]
     need([src["source"]["width"],src["source"]["height"]]==[w,h],"Different image dimensions")
     m=j.data["measure"]
-    need(not any(m.values()),"The job already has measurement fields. Merge edits in the job manually.")
+    need(not any(v for k,v in m.items() if k!='face_mode'),"The job already has measurement fields. Merge edits in the job manually.")
     boxes={b["id"]:b for b in src["boxes"]}
     main=[b for b in boxes.values() if b["label"]==a.primary or b["id"]==a.primary]
     need(len(main)==1,"Expected one primary box")
@@ -111,6 +112,13 @@ def import_labels(j,a):
 
 
 def start(a):
+    if a.strong:
+        need(a.looks!="both","Strong fidelity starts with clay. Use paint --clay-approved after the user approves it.")
+        from session_check import inform
+        inform(quiet_ok=True)
+        a.looks="clay"
+    elif a.looks is None:
+        a.looks="both"
     path=a.job.expanduser().resolve()
     pic=a.image.expanduser().resolve(strict=True)
     name=st.portable_id(a.name)
@@ -138,10 +146,15 @@ def start(a):
     data=dict(format=2,id=name,looks=a.looks,height_m=a.height,reference=dict(file=ref.name,sha256=io.sha(ref)),
               builder=entry.relative_to(root).as_posix(),
               measure=dict(main=None,axis_x=None,top=None,bottom=None,points={},swatches={},views={}),
-              brief=dict(pose="",depth="",expression="",hair="",contact="",scale_source="",
+              brief=dict(pose="",depth="",form="",surface="",contact="",scale_source="",
                          identity=[],unknown=[],palette={}),design={})
+    if a.face is not None:data['measure']['face_mode']=a.face
+    history=dict(id=name,looks=a.looks,reference=data["reference"]["sha256"],builder=data["builder"],done=[],pending=None)
+    if a.strong:
+        data["fidelity"]=history["fidelity"]="strong"
+        print("MODE 强还原 · clay first · wait for user approval before paint")
     io.write(path,data)
-    io.write(timeline,dict(id=name,looks=a.looks,reference=data["reference"]["sha256"],builder=data["builder"],done=[],pending=None))
+    io.write(timeline,history)
     print("JOB",path,"\nMODEL",entry,flush=True)
     analyze(a,io.resolve_job(path))
 
@@ -171,8 +184,14 @@ def gallery(folder,r,picture=None):
 section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:18px}figure{margin:0;min-width:0}img{display:block;width:100%;height:auto;border-radius:6px}figcaption{font-size:14px;font-weight:550;display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid #d5d6cf}details img{max-width:min(850px,100%);margin:auto}summary{cursor:pointer}p,summary{margin:1rem 0;color:#525b54}body>p{font-size:13px}
 </style><header><div><small>CHARACTER STUDY · """+hdr+"""</small><h1>"""+title+"</h1></div><div>"
     labels=dict(clay="白模",color="彩模",front="正面",side="侧面",back="背面",rear34="斜后方",
-          portrait="头像",eyes="眉眼",rear="后脑",contact="关键接触",hero="主视图",crown="发顶",
+          portrait="近景",eyes="眼部",rear="背部细节",contact="关键接触",hero="主视图",crown="顶部",
           fabric="衣料",temple="鬓角",hardware="五金",profile="侧脸",heels="后跟")
+    labels['front34']='前四分之三'
+    if picture and r.get('fidelity')=='strong':
+        head+='<a href="'+link(folder.name+'-match.html')+'">与原图叠加对照</a>'
+    if picture and r.get('face'):
+        head+='<a href="'+link(folder.name+'-face.html')+'">脸部与原画对照</a>'
+        labels['facecrop']='同角度脸部'
     for key,item in r["scenes"].items():
         head+=f'<a href="{link(item["file"])}" download>{labels[key]} .blend</a>'
     head+="</div></header>"
@@ -181,7 +200,9 @@ section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%
     for mode,item in r["scenes"].items():
         inv=item["inventory"]
         head+=f'<h2>{labels[mode]}　<small>{inv["height"]:.3f} m · {inv["objects"]:,} 部件 · {inv["triangles"]:,} 三角面</small></h2>'
-        for group in (["hero",*io.SHOTS],list(io.DETAILS),[k for k in r["plan"] if k not in io.SHOTS+io.DETAILS+("hero",)]):
+        details=io.detail_views(r['plan'])
+        for group in (["hero",*io.SHOTS,*(k for k in details if r["plan"][k].get("full_figure"))],
+                      ["facecrop",*(k for k in details if not r["plan"][k].get("full_figure"))]):
             figures=[]
             for view in group:
                 key=mode+"."+view
@@ -194,7 +215,7 @@ section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%
                 figures.append(f'<figure><a href="{src}"><img src="{src}" width="{w}" height="{h}" alt="{text(key)}"></a><figcaption>{name} <small>{w} × {h}</small></figcaption></figure>')
             if figures:
                 head+="<section>"+"".join(figures)+"</section>"
-    head+="<p>点击图像查看原尺寸。白模保留眼部与材质的灰阶分区。</p></html>"
+    head+="<p>点击图像查看原尺寸。白模保留材质的灰阶分区。</p></html>"
     path=folder/(folder.name+"-gallery.html")
     with path.open("x",encoding="utf-8",newline="\n") as f:
         f.write(head)
@@ -211,7 +232,7 @@ def validate_render(folder,r,*,final=False):
     for m in required:
         scene=r["scenes"][m]
         need(scene["inventory"]["triangles"]>0 and scene["inventory"]["objects"]>0,"No evaluated surface")
-        for key in io.SHOTS+io.DETAILS+(("hero",) if final else ()):
+        for key in io.SHOTS+io.detail_views(r['plan'])+(("hero",) if final else ()):
             need(m+"."+key in r["renders"],"A required view is missing")
     for k,row in r["renders"].items():
         p=io.child(folder,row["file"])
@@ -228,6 +249,14 @@ def validate_render(folder,r,*,final=False):
 
 
 def check_review(record,r,*,accept_ok):
+    if r.get("fidelity")=="strong":
+        need(io.real_text(record.get("overlay"),6) and
+             record["overlay"].strip() not in {str(record.get(k,"")).strip() for k in NOTES},
+             "Describe the observed alignment and a specific silhouette or feature in overlay.")
+    if r.get('face'):
+        components.activate('face')
+        from face_review import check
+        check(record,r)
     need(set(record["images"])==set(r["renders"]),"Record one observation for each render, using its exact key")
     items=[s.strip() for s in record["images"].values() if io.real_text(s,6)]
     need(len(set(items))==len(r["renders"]),"Write different, concrete observations for all images")
@@ -246,11 +275,14 @@ def audit_history(j,*,complete=False):
     rows=io.reviewed(j)
     transition=j.history.get("paint_from")
     if transition is not None:
+        if j.strong:
+            need(j.history.get("clay_approval")==j.history.get("paint_approved"),"Missing strong-mode clay confirmation.")
         need(j.data.get("looks")=="clay" and 3<=transition<=len(rows)
              and rows[transition-1][2]["decision"]=="accept"
              and j.history.get("paint_approved")==j.history["done"][transition-1]["signed"],
              "Missing approved clay at the start of the color stage")
     for i,(where,r,record) in enumerate(rows):
+        need((r.get("fidelity")=="strong")==j.strong,"A review belongs to a different fidelity mode")
         need(r.get("looks","both")==io.scope(j,i),"Review belongs to a different delivery scope")
         need(r["iteration"]==i and r["name"]==j.name and r["source"]==j.data["reference"]["sha256"],
              "History mismatch")
@@ -278,6 +310,9 @@ def paint(a,j):
     rows=audit_history(j,complete=True)
     need(len(rows)>=3 and rows[-1][2]["decision"]=="accept","Approve the clay model first")
     need(rows[-1][1]["contract"]==io.session_hash(j),"Restore the approved inputs before starting paint")
+    if j.strong:
+        need(a.clay_approved,"Wait for the user's explicit approval of this clay model before paint --clay-approved.")
+        j.history["clay_approval"]=j.history["done"][-1]["signed"]
     j.history.update(paint_from=len(rows),paint_approved=j.history["done"][-1]["signed"])
     io.replace(j.history_file,j.history)
     print("PAINT",j.name,"Edit materials only. Preview now compares the evaluated geometry to the signed clay model.")
@@ -316,11 +351,22 @@ def preview(a,j):
     need(initial==io.session_hash(j)==r["contract"] and r["iteration"]==n,"Project changed during preview")
     review=dict(report=io.sha(doc),images={k:"" for k in r["renders"]},**{k:"" for k in NOTES},
                 decision="",fix_kind="")
+    if j.strong:
+        review["overlay"]=""
+    if r.get('face'):
+        components.activate('face')
+        from face_review import template,panel
+        review['face']=template(r['face'])
+        panel(where,r,j.picture,prior=old[0] if old else None)
     io.write(io.critique_file(where),review)
     page=gallery(where,r,j.picture)
     j.history["pending"]=dict(folder=where.name,sha256=review["report"])
     io.replace(j.history_file,j.history)
     print("VIEW",page,"\nREVIEW",io.critique_file(where))
+    if j.strong:
+        from reference_match import entry
+        # The pending preview is already durable if a large comparison exceeds local resources.
+        entry(["--job",str(j.job),"--out",str(where/(where.name+"-match.html"))])
 
 
 def sign(a,j):
@@ -328,6 +374,7 @@ def sign(a,j):
     need(row,"No pending preview")
     need(a.seen,"View all images and compare them to the original before using --seen")
     where,r=io.evidence(j,row)
+    need((r.get("fidelity")=="strong")==j.strong,"Preview fidelity changed")
     need(r["contract"]==io.session_hash(j),"Reviewed inputs changed. Restore them or explicitly discard the unreviewed run.")
     previous=audit_history(j)
     need(len(previous)==r["iteration"],"Wrong pending revision")
@@ -417,6 +464,18 @@ def status(j):
     done=audit_history(j)
     pending=j.history.get("pending")
     print("LOOKS",io.scope(j))
+    if j.strong:
+        from session_check import inform
+        inform(quiet_ok=True)
+        print("MODE 强还原 · strong")
+        last=pending or (j.history["done"][-1] if done else None)
+        if last:
+            loc=io.child(j.folder,last["folder"])
+            for kind in ("match","face"):
+                page=loc/(loc.name+"-"+kind+".html")
+                if page.is_file():print(kind.upper(),page)
+        if not pending and done and done[-1][2]["decision"]=="accept" and io.scope(j)=="clay":
+            print("CLAY ONLY · deliver the clay model, then wait for user approval before paint --clay-approved.")
     print("ID",j.name,"\nSOURCE",j.picture,"\nMODEL",j.entry,"\nSTUDY",j.study_file)
     for loc,r,note in done:
         print("R",r["iteration"],loc.name,note["decision"],note["fix_kind"])
@@ -428,6 +487,16 @@ def status(j):
 
 
 def cli(argv):
+    if argv and argv[0]=="modelcheck":
+        from session_check import entry
+        return entry(argv[1:])
+    if argv and argv[0] in ('modules','split'):
+        return components.entry(argv)
+    if argv and argv[0] in components.COMMANDS:
+        components.activate(components.COMMANDS[argv[0]])
+    if argv and argv[0] in ('facefit','faceproof'):
+        from face_review import entry
+        return entry(argv)
     if argv and argv[0]=='studio':
         from studio_transfer import entry
         return entry(argv[1:])
@@ -452,6 +521,11 @@ def cli(argv):
     p=argparse.ArgumentParser(description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter)
     ops=p.add_subparsers(dest="op",required=True)
     commands={
+        "modelcheck":"check the current conversation for GPT-6.3 + ultra without changing settings",
+        "modules":"list installed modules, optional modules and their dependencies",
+        "split":"export an installable subset, resolving dependencies automatically",
+        "facefit":"fit a new atelier face to measured curves in a disposable scene",
+        "faceproof":"export the latest face comparison with an optional approved style reference",
         "studio":"bake an atelier project or rebuilt recipe into an offline Forma stage",
         "match":"check a measured reference against a signed or pending 3D build",
         "bundle":"copy approved project code and settings to a recipe, excluding the source image",
@@ -475,6 +549,7 @@ def cli(argv):
         "final":"copy approved editable masters and render them in HD",
         "verify":"verify a finished handoff, even after moving or renaming it"}
     for op,msg in commands.items():
+        if op in components.COMMANDS and not components.present(components.COMMANDS[op]):continue
         c=ops.add_parser(op,help=msg,description=msg)
         if op not in ("doctor","verify"):
             c.add_argument("--job",type=Path,required=True,help="path to a project JSON file")
@@ -486,11 +561,15 @@ def cli(argv):
             c.add_argument("--anchors",type=Path,required=True)
             c.add_argument("--primary",required=True,help="unique primary view label or identifier")
         if op=="init":
-            c.add_argument("--looks",choices=("clay","both"),default="both",help="choose clay-only or staged clay and color")
+            c.add_argument("--strong",action="store_true",help="强还原: clay first, extra views, reference comparison and explicit paint confirmation")
+            c.add_argument("--face",choices=('off','manual','auto'),help="optional two-eye comparison. Free-form jobs default to off")
+            c.add_argument("--looks",choices=("clay","both"),help="default both, or clay when --strong")
             c.add_argument("--image",type=Path,required=True)
             c.add_argument("--name",required=True,help="up to 32 letters, numbers, _ or -")
             c.add_argument("--height",type=float,default=1.,help="overall height in metres")
             c.add_argument("--builder",type=Path,help="copy a trusted single-file starting model instead of the scaffold")
+        if op=="paint":
+            c.add_argument("--clay-approved",action="store_true",help="confirm that the user approved this clay model for color")
         if op=="review":
             c.add_argument("--seen",action="store_true",help="all frames and the reference were actually inspected")
         if op in ("discard","reopen"):
@@ -508,6 +587,7 @@ def cli(argv):
     if args.op=="doctor":
         return call(args,"doctor")
     if args.op=="init":
+        if args.face in ('manual','auto'):components.ensure('face')
         return start(args)
     if args.op=="verify":
         return verify(args.folder)
